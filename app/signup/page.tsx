@@ -116,7 +116,7 @@ export default function SignupPage() {
                 {
                   icon: <Globe size={20} className="text-blue-300" />,
                   title: "Cross-Border Intelligence",
-                  desc: "Compare markets across 14+ African countries simultaneously.",
+                  desc: "Compare Ethiopia, Rwanda and Central African Republic simultaneously.",
                 },
                 {
                   icon: <ShieldCheck size={20} className="text-purple-300" />,

@@ -23,6 +23,7 @@ export const ChatAssistant = () => {
     }
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const messageIdRef = useRef(2);
 
   // Show on scroll
   useEffect(() => {
@@ -49,7 +50,7 @@ export const ChatAssistant = () => {
     if (!input.trim()) return;
 
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: String(messageIdRef.current++),
       text: input,
       sender: 'user',
       timestamp: new Date(),
@@ -61,7 +62,7 @@ export const ChatAssistant = () => {
     // Mock Bot Response
     setTimeout(() => {
       const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
+        id: String(messageIdRef.current++),
         text: getBotResponse(input),
         sender: 'bot',
         timestamp: new Date(),
@@ -93,7 +94,7 @@ export const ChatAssistant = () => {
 
     // STATS / NUMBERS
     if (q.includes('markets') || q.includes('countries') || q.includes('covered') || q.includes('stats') || q.includes('numbers')) {
-      return "Current Stats: 🌍 14+ African Markets Covered, 💡 4 AI Insight Categories, ⚡ < 30s Average Analysis Time, and 🔒 100% Data Privacy Guaranteed.";
+      return "Current Stats: 🌍 Ethiopia, Rwanda and Central African Republic, 💡 4 AI Insight Categories, ⚡ < 30s Average Analysis Time.";
     }
 
     // SPECIFIC MARKET INSIGHTS
@@ -162,7 +163,7 @@ export const ChatAssistant = () => {
                 </div>
                 <div>
                   <h3 className="font-black text-sm uppercase tracking-widest">NEXUS ASSISTANT</h3>
-                  <p className="text-[10px] text-emerald-100 opacity-80 uppercase font-bold">Online | AI Powered</p>
+                  <p className="text-[10px] text-emerald-100 opacity-80 uppercase font-bold">Quick Help | Guided Answers</p>
                 </div>
               </div>
               <button onClick={() => setIsOpen(false)} className="text-white/80 hover:text-white transition-colors">

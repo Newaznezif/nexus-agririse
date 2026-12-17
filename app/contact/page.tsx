@@ -6,10 +6,35 @@ import { Button } from '@/components/Button';
 import { Footer } from '@/components/Footer';
 
 export default function ContactPage() {
-  const handleSubmit = (e: React.FormEvent) => {
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [subject, setSubject] = React.useState("General Inquiry");
+  const [message, setMessage] = React.useState("");
+  const [website, setWebsite] = React.useState("");
+  const [status, setStatus] = React.useState<"idle" | "sending" | "success" | "error">("idle");
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // Logic for form submission would go here
-    alert("Message sent! Our team will get back to you shortly.");
+    setStatus("sending");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, subject, message, website }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        throw new Error(data.message || "Unable to send your message.");
+      }
+      setStatus("success");
+      setName("");
+      setEmail("");
+      setSubject("General Inquiry");
+      setMessage("");
+      setWebsite("");
+    } catch {
+      setStatus("error");
+    }
   };
 
   return (
@@ -79,19 +104,27 @@ export default function ContactPage() {
             <form onSubmit={handleSubmit} className="relative z-10 space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Full Name</label>
+                  <label htmlFor="contact-name" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Full Name</label>
                   <input 
+                    id="contact-name"
+                    name="name"
                     required
                     type="text" 
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your name" 
                     className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white placeholder:text-zinc-600"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Email Address</label>
+                  <label htmlFor="contact-email" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Email Address</label>
                   <input 
+                    id="contact-email"
+                    name="email"
                     required
                     type="email" 
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@company.com" 
                     className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white placeholder:text-zinc-600"
                   />
@@ -99,8 +132,8 @@ export default function ContactPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Subject</label>
-                <select className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white appearance-none cursor-pointer">
+                <label htmlFor="contact-subject" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Subject</label>
+                <select id="contact-subject" name="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white appearance-none cursor-pointer">
                   <option>General Inquiry</option>
                   <option>Partnership Request</option>
                   <option>Technical Support</option>
@@ -109,21 +142,38 @@ export default function ContactPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Your Message</label>
+                <label htmlFor="contact-message" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Your Message</label>
                 <textarea 
+                  id="contact-message"
+                  name="message"
                   required
                   rows={5}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
                   placeholder="Tell us about your agribusiness needs..." 
                   className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white placeholder:text-zinc-600 resize-none"
                 ></textarea>
               </div>
 
+              <div className="hidden" aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input id="contact-website" name="website" type="text" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" />
+              </div>
+
               <div className="pt-4">
                 <Button 
-                  label="Send Message" 
+                  label={status === "sending" ? "Sending..." : "Send Message"}
+                  disabled={status === "sending"}
                   className="w-full md:w-auto px-12 py-5 text-lg font-bold rounded-2xl shadow-xl shadow-emerald-500/20"
                 />
               </div>
+              {status === "success" && <p className="text-emerald-400 font-semibold">Message sent successfully.</p>}
+              {status === "error" && (
+                <p className="text-red-400 font-semibold">
+                  We could not send your message. Please email{" "}
+                  <a className="underline" href="mailto:arusha@agririse.africa">arusha@agririse.africa</a>.
+                </p>
+              )}
             </form>
           </motion.div>
         </div>

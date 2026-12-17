@@ -25,7 +25,6 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [fetching, setFetching] = useState(true);
   const [pipelineFreshness, setPipelineFreshness] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,12 +54,11 @@ export default function DashboardPage() {
 
   const fetchDatasets = useCallback(async () => {
     if (!user) return;
-    setFetching(true);
     try {
       const { data, success } = await getUserDatasets(user.id);
       if (success && data) setDatasets(data);
-    } finally {
-      setFetching(false);
+    } catch {
+      // Dataset loading is handled by the existing data components.
     }
   }, [user]);
 
@@ -68,14 +66,12 @@ export default function DashboardPage() {
     if (!loading && !user) {
       router.push('/login');
     } else if (user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetch dashboard datasets once when the authenticated user is available.
       fetchDatasets();
     }
   }, [user, loading, router, fetchDatasets]);
 
   // In demo mode, always show fetched immediately
-  useEffect(() => {
-    if (isDemoMode) setFetching(false);
-  }, [isDemoMode]);
 
   if (loading) {
     return (

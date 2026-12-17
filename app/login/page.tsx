@@ -90,7 +90,7 @@ export default function LoginPage() {
             <div className="space-y-4">
               {[
                 "Advanced Intelligence Engine market analysis in under 30 seconds",
-                "Cross-border comparison across 14+ markets",
+                "Cross-border comparison across Ethiopia, Rwanda and Central African Republic",
                 "Investor-grade PDF report export",
                 "Full demo mode — no data required",
               ].map((point) => (
