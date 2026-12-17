@@ -41,7 +41,7 @@ const CURRENT_VARS = [
 
 /** What the TTL cache holds per coordinate/window: the parsed series and its stamp. */
 export type SeriesFetch = { series: WeatherSeries; observedAt: string | null };
-export interface PrecipitationHistory {
+export interface HydroclimateHistory {
   location: LocationRef;
   daily: DailyWeatherPoint[];
 }
@@ -175,20 +175,20 @@ function failure(
   };
 }
 
-function precipitationFailure(
+function hydroclimateFailure(
   error: SourceError,
   location: LocationRef,
   endpoint: string,
   cacheHit: boolean,
-): Extract<ConnectorResult<PrecipitationHistory>, { ok: false }> {
+): Extract<ConnectorResult<HydroclimateHistory>, { ok: false }> {
   const failed = failure(error, location, endpoint, cacheHit);
   return {
     ...failed,
     provenance: {
       ...failed.provenance,
       valueKind: 'modeled',
-      units: 'precipitation mm',
-      methodology: 'ERA5-Land daily precipitation reanalysis; gridded model reconstruction, not station measurement.',
+      units: 'precipitation mm · reference evapotranspiration (ET0) mm',
+      methodology: 'ERA5-Land daily precipitation and FAO-56 reference evapotranspiration reanalysis; gridded model reconstruction, not station measurements.',
     },
   };
 }
@@ -304,21 +304,21 @@ export async function getWeatherHistory(o: {
 }
 
 /**
- * Reduced historical input for climate indices: only daily precipitation is
- * requested, avoiding the larger general-purpose weather payload.
+ * Reduced historical input for climate indices: request only precipitation and
+ * reference ET0, avoiding the larger general-purpose weather payload.
  */
-export async function getPrecipitationHistory(o: {
+export async function getHydroclimateHistory(o: {
   location: LocationRef;
   start: string;
   end: string;
-}): Promise<ConnectorResult<PrecipitationHistory>> {
+}): Promise<ConnectorResult<HydroclimateHistory>> {
   const coords = validateCoordinate(o.location.latitude, o.location.longitude);
   if ('code' in coords) {
-    return precipitationFailure(coords, o.location, ARCHIVE_HOST, false);
+    return hydroclimateFailure(coords, o.location, ARCHIVE_HOST, false);
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.start) || !/^\d{4}-\d{2}-\d{2}$/.test(o.end) || o.start > o.end) {
     const error: SourceError = { code: 'bad_input', message: 'Dates must be YYYY-MM-DD and in order' };
-    return precipitationFailure(error, o.location, ARCHIVE_HOST, false);
+    return hydroclimateFailure(error, o.location, ARCHIVE_HOST, false);
   }
 
   const params = new URLSearchParams({
@@ -326,23 +326,23 @@ export async function getPrecipitationHistory(o: {
     longitude: coords.longitude.toFixed(4),
     start_date: o.start,
     end_date: o.end,
-    daily: 'precipitation_sum',
+    daily: 'precipitation_sum,et0_fao_evapotranspiration',
     timezone: TIMEZONE,
   });
   const url = `${ARCHIVE_HOST}?${params.toString()}`;
-  const key = `om:precip-hist:${coords.latitude.toFixed(3)},${coords.longitude.toFixed(3)},${o.start},${o.end}`;
+  const key = `om:hydroclimate-hist:${coords.latitude.toFixed(3)},${coords.longitude.toFixed(3)},${o.start},${o.end}`;
   const outcome = await cachedFetch<DailyWeatherPoint[]>(key, 6 * 3600, async () => {
     const res = await httpJson(url, { timeoutMs: 45_000, retries: 0 });
     if (!res.ok) return { ok: false, error: res.error };
     const { daily } = parseSeries(res.json as Record<string, unknown>);
     if (daily.length === 0) {
-      return { ok: false, error: { code: 'no_data', message: 'No historical precipitation rows for that window' } };
+      return { ok: false, error: { code: 'no_data', message: 'No historical precipitation or ET0 rows for that window' } };
     }
     return { ok: true, value: daily };
   });
 
   if (!outcome.value.ok) {
-    return precipitationFailure(outcome.value.error, o.location, url, outcome.servedFromCache);
+    return hydroclimateFailure(outcome.value.error, o.location, url, outcome.servedFromCache);
   }
 
   const daily = outcome.value.value;
@@ -353,8 +353,8 @@ export async function getPrecipitationHistory(o: {
       endpoint: url,
       observedAt: daily[daily.length - 1]?.date ?? null,
       valueKind: 'modeled',
-      units: 'precipitation mm',
-      methodology: 'ERA5-Land daily precipitation reanalysis; gridded model reconstruction, not station measurement.',
+      units: 'precipitation mm · reference evapotranspiration (ET0) mm',
+      methodology: 'ERA5-Land precipitation and FAO-56 reference evapotranspiration (ET0); gridded model reanalysis, not station measurements.',
       coverage: `${o.location.name}, ${o.location.admin1 ?? 'Ethiopia'} (${o.start} → ${o.end})`,
       quality: o.location.coordinateSource === 'user' ? 'medium' : 'high',
       retrievedAt: new Date(outcome.storedAt).toISOString(),

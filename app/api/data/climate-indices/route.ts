@@ -5,7 +5,7 @@ import { isWithinEthiopia, resolveLocation } from '@/lib/data/locations';
 import { getClimateIndices } from '@/lib/data/climateIndices';
 import { validateCoordinate } from '@/lib/data/openMeteo';
 
-/** GET /api/data/climate-indices — SPI-1/3/6/12 from the 1991–2020 baseline. */
+/** GET /api/data/climate-indices — SPI and ET0-based SPEI from the 1991–2020 baseline. */
 export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const rawLat = numberParam(url, 'lat');

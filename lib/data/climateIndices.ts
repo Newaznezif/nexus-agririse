@@ -1,4 +1,4 @@
-import { getPrecipitationHistory } from './openMeteo';
+import { getHydroclimateHistory } from './openMeteo';
 import type { ConnectorResult, DailyWeatherPoint, LocationRef, Provenance } from './types';
 
 const REFERENCE_START_YEAR = 1991;
@@ -24,17 +24,31 @@ export interface SpiResult {
   expectedDays: number;
 }
 
+export interface SpeiResult {
+  scaleMonths: SpiScale;
+  value: number | null;
+  status: SpiStatus;
+  baselineSamples: number;
+  coverageDays: number;
+  expectedDays: number;
+}
+
 export interface ClimateIndices {
   observedThrough: string;
   baselinePeriod: string;
   scales: SpiResult[];
+  spei: SpeiResult[];
 }
 
 interface MonthlyTotal {
   precipitationMm: number;
-  validDays: number;
+  precipitationValidDays: number;
+  waterBalanceMm: number;
+  waterBalanceValidDays: number;
   expectedDays: number;
 }
+
+type AccumulationKind = 'precipitation' | 'water-balance';
 
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -61,23 +75,27 @@ function daysInMonth(key: string): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function aggregateMonthlyPrecipitation(daily: DailyWeatherPoint[]): Map<string, MonthlyTotal> {
+function aggregateMonthlyHydroclimate(daily: DailyWeatherPoint[]): Map<string, MonthlyTotal> {
   const totals = new Map<string, MonthlyTotal>();
   for (const point of daily) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(point.date)) continue;
     const key = point.date.slice(0, 7);
     const total = totals.get(key) ?? {
       precipitationMm: 0,
-      validDays: 0,
+      precipitationValidDays: 0,
+      waterBalanceMm: 0,
+      waterBalanceValidDays: 0,
       expectedDays: daysInMonth(key),
     };
-    if (
-      typeof point.precipitationSumMm === 'number' &&
-      Number.isFinite(point.precipitationSumMm) &&
-      point.precipitationSumMm >= 0
-    ) {
-      total.precipitationMm += point.precipitationSumMm;
-      total.validDays += 1;
+    const precipitation = point.precipitationSumMm;
+    const et0 = point.et0Mm;
+    if (typeof precipitation === 'number' && Number.isFinite(precipitation) && precipitation >= 0) {
+      total.precipitationMm += precipitation;
+      total.precipitationValidDays += 1;
+      if (typeof et0 === 'number' && Number.isFinite(et0) && et0 >= 0) {
+        total.waterBalanceMm += precipitation - et0;
+        total.waterBalanceValidDays += 1;
+      }
     }
     totals.set(key, total);
   }
@@ -88,6 +106,7 @@ function accumulation(
   monthly: Map<string, MonthlyTotal>,
   endingMonth: string,
   scaleMonths: number,
+  kind: AccumulationKind,
 ): { value: number | null; coverageDays: number; expectedDays: number } {
   let value = 0;
   let coverageDays = 0;
@@ -97,12 +116,14 @@ function accumulation(
     const key = shiftMonth(endingMonth, -offset);
     const total = monthly.get(key);
     const expected = daysInMonth(key);
+    const validDays =
+      kind === 'precipitation' ? total?.precipitationValidDays ?? 0 : total?.waterBalanceValidDays ?? 0;
     expectedDays += expected;
-    coverageDays += total?.validDays ?? 0;
-    if (!total || total.validDays / expected < MONTH_COVERAGE_THRESHOLD) {
+    coverageDays += validDays;
+    if (!total || validDays / expected < MONTH_COVERAGE_THRESHOLD) {
       complete = false;
     } else {
-      value += total.precipitationMm;
+      value += kind === 'precipitation' ? total.precipitationMm : total.waterBalanceMm;
     }
   }
   return { value: complete ? value : null, coverageDays, expectedDays };
@@ -211,12 +232,12 @@ function calculateScale(
   targetMonth: string,
   scaleMonths: SpiScale,
 ): SpiResult {
-  const current = accumulation(monthly, targetMonth, scaleMonths);
+  const current = accumulation(monthly, targetMonth, scaleMonths, 'precipitation');
   const targetCalendarMonth = Number(targetMonth.slice(5, 7));
   const baselineValues: number[] = [];
   for (let year = REFERENCE_START_YEAR; year <= REFERENCE_END_YEAR; year += 1) {
     const endingMonth = monthKey(year, targetCalendarMonth);
-    const historical = accumulation(monthly, endingMonth, scaleMonths);
+    const historical = accumulation(monthly, endingMonth, scaleMonths, 'precipitation');
     if (historical.value !== null) baselineValues.push(historical.value);
   }
 
@@ -246,12 +267,109 @@ function calculateScale(
   return { ...base, value: Math.round(value * 100) / 100, status: 'available' };
 }
 
+interface GloParameters {
+  location: number;
+  scale: number;
+  shape: number;
+}
+
+/** Unbiased PWM estimation and the GLO parameterization used by the SPEI method. */
+function logLogisticParameters(values: number[]): GloParameters | null {
+  if (values.length < 3 || values.some((value) => !Number.isFinite(value))) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const count = sorted.length;
+  let beta0 = 0;
+  let beta1 = 0;
+  let beta2 = 0;
+  for (let index = 0; index < count; index += 1) {
+    const value = sorted[index];
+    beta0 += value / count;
+    if (count > 1) beta1 += (index / (count - 1)) * value / count;
+    if (count > 2) {
+      beta2 += (index * (index - 1)) / ((count - 1) * (count - 2)) * value / count;
+    }
+  }
+
+  const lambda2 = 2 * beta1 - beta0;
+  if (!(lambda2 > 0) || !Number.isFinite(lambda2)) return null;
+  const lambda3 = 6 * beta2 - 6 * beta1 + beta0;
+  const shape = -lambda3 / lambda2;
+  if (!Number.isFinite(shape) || Math.abs(shape) >= 1) return null;
+  if (Math.abs(shape) <= 1e-6) {
+    return { location: beta0, scale: lambda2, shape: 0 };
+  }
+
+  const ratio = (shape * Math.PI) / Math.sin(shape * Math.PI);
+  const scale = lambda2 / ratio;
+  const location = beta0 - (scale * (1 - ratio)) / shape;
+  return Number.isFinite(location) && Number.isFinite(scale) && scale > 0
+    ? { location, scale, shape }
+    : null;
+}
+
+function logisticCdf(value: number): number {
+  if (value >= 0) return 1 / (1 + Math.exp(-value));
+  const expValue = Math.exp(value);
+  return expValue / (1 + expValue);
+}
+
+function logLogisticCdf(value: number, parameters: GloParameters): number {
+  const standardized = (value - parameters.location) / parameters.scale;
+  if (parameters.shape === 0) return logisticCdf(standardized);
+
+  const support = 1 - parameters.shape * standardized;
+  if (support <= 0) return parameters.shape < 0 ? 0 : 1;
+  return logisticCdf(-Math.log(support) / parameters.shape);
+}
+
+function calculateSpeiScale(
+  monthly: Map<string, MonthlyTotal>,
+  targetMonth: string,
+  scaleMonths: SpiScale,
+): SpeiResult {
+  const current = accumulation(monthly, targetMonth, scaleMonths, 'water-balance');
+  const targetCalendarMonth = Number(targetMonth.slice(5, 7));
+  const baselineValues: number[] = [];
+  for (let year = REFERENCE_START_YEAR; year <= REFERENCE_END_YEAR; year += 1) {
+    const endingMonth = monthKey(year, targetCalendarMonth);
+    const historical = accumulation(monthly, endingMonth, scaleMonths, 'water-balance');
+    if (historical.value !== null) baselineValues.push(historical.value);
+  }
+
+  const base = {
+    scaleMonths,
+    value: null,
+    baselineSamples: baselineValues.length,
+    coverageDays: current.coverageDays,
+    expectedDays: current.expectedDays,
+  };
+  if (current.value === null) return { ...base, status: 'current-period-incomplete' };
+  if (baselineValues.length !== REFERENCE_END_YEAR - REFERENCE_START_YEAR + 1) {
+    return { ...base, status: 'baseline-incomplete' };
+  }
+
+  const parameters = logLogisticParameters(baselineValues);
+  if (!parameters) return { ...base, status: 'distribution-unavailable' };
+  const probability = logLogisticCdf(current.value, parameters);
+  const value = inverseNormalCdf(probability);
+  if (!Number.isFinite(value)) return { ...base, status: 'distribution-unavailable' };
+  return { ...base, value: Math.round(value * 100) / 100, status: 'available' };
+}
+
 export function computeSpi(
   daily: DailyWeatherPoint[],
   targetMonth: string,
 ): SpiResult[] {
-  const monthly = aggregateMonthlyPrecipitation(daily);
+  const monthly = aggregateMonthlyHydroclimate(daily);
   return SCALES.map((scaleMonths) => calculateScale(monthly, targetMonth, scaleMonths));
+}
+
+export function computeSpei(
+  daily: DailyWeatherPoint[],
+  targetMonth: string,
+): SpeiResult[] {
+  const monthly = aggregateMonthlyHydroclimate(daily);
+  return SCALES.map((scaleMonths) => calculateSpeiScale(monthly, targetMonth, scaleMonths));
 }
 
 export async function getClimateIndices(
@@ -259,7 +377,7 @@ export async function getClimateIndices(
   now = new Date(),
 ): Promise<ConnectorResult<ClimateIndices>> {
   const observedThrough = lastCompleteMonthEnd(now);
-  const history = await getPrecipitationHistory({
+  const history = await getHydroclimateHistory({
     location,
     start: '1990-01-01',
     end: observedThrough,
@@ -268,13 +386,14 @@ export async function getClimateIndices(
 
   const targetMonth = observedThrough.slice(0, 7);
   const scales = computeSpi(history.data.daily, targetMonth);
+  const spei = computeSpei(history.data.daily, targetMonth);
   const provenance: Provenance = {
     ...history.provenance,
     observedAt: observedThrough,
     valueKind: 'estimated',
     units: 'standard deviations',
     methodology:
-      'SPI uses monthly precipitation accumulations, Thom gamma-parameter approximation with zero-probability adjustment by ending calendar month, and the 1991–2020 reference period. The source is Open-Meteo ERA5-Land gridded reanalysis, not a station observation. Every included month requires at least 90% daily coverage.',
+      'SPI uses monthly precipitation accumulations and a Thom gamma fit with zero-probability adjustment. SPEI uses monthly precipitation minus FAO-56 reference ET0, accumulated over each scale and fitted with an unbiased-PWM three-parameter generalized logistic (GLO/log-logistic) distribution. Both are fit by ending calendar month against 1991–2020; each included month requires at least 90% daily coverage (paired precipitation and ET0 for SPEI). Inputs are Open-Meteo ERA5-Land gridded reanalysis, not station observations; ET0 is reference evapotranspiration, not actual crop water use.',
     quality: 'medium',
   };
 
@@ -284,6 +403,7 @@ export async function getClimateIndices(
       observedThrough,
       baselinePeriod: `${REFERENCE_START_YEAR}-01 to ${REFERENCE_END_YEAR}-12`,
       scales,
+      spei,
     },
     provenance,
   };

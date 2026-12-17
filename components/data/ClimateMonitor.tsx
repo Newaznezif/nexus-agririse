@@ -128,16 +128,18 @@ interface SamplePayload {
 interface ClimateIndicesPayload {
   observedThrough: string;
   baselinePeriod: string;
-  scales: {
-    scaleMonths: number;
-    value: number | null;
-    status: 'available' | 'current-period-incomplete' | 'baseline-incomplete' | 'distribution-unavailable';
-    baselineSamples: number;
-    zeroFrequency: number | null;
-    coverageDays: number;
-    expectedDays: number;
-  }[];
+  scales: ClimateIndexScalePayload[];
+  spei: ClimateIndexScalePayload[];
   withinEthiopia: boolean;
+}
+
+interface ClimateIndexScalePayload {
+  scaleMonths: number;
+  value: number | null;
+  status: 'available' | 'current-period-incomplete' | 'baseline-incomplete' | 'distribution-unavailable';
+  baselineSamples: number;
+  coverageDays: number;
+  expectedDays: number;
 }
 
 export const ClimateMonitor = () => {
@@ -436,8 +438,8 @@ export const ClimateMonitor = () => {
         </Panel>
 
         <Panel
-          title="Standardized Precipitation Index (SPI)"
-          hint="Monthly precipitation relative to the 1991–2020 climate baseline. Negative values are drier than usual; positive values are wetter. Historical source: Open-Meteo ERA5-Land reanalysis."
+          title="Standardized Climate Indices"
+          hint="SPI standardizes precipitation; ET0-based SPEI standardizes precipitation minus FAO-56 reference evapotranspiration. Both use the 1991–2020 baseline and Open-Meteo ERA5-Land reanalysis."
           right={climateIndices.refreshing && <Refreshing />}
         >
           {climateIndices.loading && <Loading label="Comparing monthly rainfall with the 30-year baseline" />}
@@ -446,6 +448,9 @@ export const ClimateMonitor = () => {
           )}
           {climateIndices.data && (
             <>
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">
+                Standardized Precipitation Index
+              </p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {climateIndices.data.scales.map((scale) => (
                   <Metric
@@ -456,10 +461,26 @@ export const ClimateMonitor = () => {
                   />
                 ))}
               </div>
+              <div className="mt-4 border-t border-gray-100 dark:border-zinc-800 pt-4">
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">
+                  ET0-based Standardized Precipitation-Evapotranspiration Index
+                </p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {climateIndices.data.spei.map((scale) => (
+                    <Metric
+                      key={scale.scaleMonths}
+                      label={`SPEI-${scale.scaleMonths}`}
+                      value={scale.status === 'available' ? fmt(scale.value, 2) : '—'}
+                      unit="σ"
+                    />
+                  ))}
+                </div>
+              </div>
               <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-3 leading-relaxed">
                 Latest complete month: {climateIndices.data.observedThrough}. Baseline: {climateIndices.data.baselinePeriod}.
-                {' '}Each rolling month requires at least 90% daily coverage; the baseline requires 30 monthly samples.
-                {' '}SPI is a standardized index, not a probability; extreme tail values should be interpreted cautiously.
+                {' '}Each rolling month requires at least 90% daily coverage (paired rain and ET0 for SPEI); each baseline fit requires 30 monthly samples.
+                {' '}SPEI uses unbiased-PWM three-parameter generalized logistic fitting by ending calendar month. ET0 is reference evapotranspiration, not actual crop water use.
+                {' '}These are standardized indices, not probabilities; extreme tail values should be interpreted cautiously.
               </p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
                 {climateIndices.data.scales.map((scale) => (
@@ -471,6 +492,19 @@ export const ClimateMonitor = () => {
                         : scale.status === 'baseline-incomplete'
                           ? `incomplete baseline (${scale.baselineSamples}/30 samples)`
                           : 'precipitation distribution could not be fitted'}
+                  </p>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                {climateIndices.data.spei.map((scale) => (
+                  <p key={`spei-status-${scale.scaleMonths}`} className="text-[10px] text-gray-500 dark:text-gray-400">
+                    SPEI-{scale.scaleMonths}: {scale.status === 'available'
+                        ? `${scale.baselineSamples}/30 baseline samples`
+                        : scale.status === 'current-period-incomplete'
+                          ? `incomplete paired rain/ET0 data (${scale.coverageDays}/${scale.expectedDays} days)`
+                          : scale.status === 'baseline-incomplete'
+                            ? `incomplete baseline (${scale.baselineSamples}/30 samples)`
+                            : 'log-logistic distribution could not be fitted'}
                   </p>
                 ))}
               </div>
