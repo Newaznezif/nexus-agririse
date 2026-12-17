@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 
 import { errorResponse } from '@/lib/data/api';
 import { runSync, GATED_SYNC_TASKS, SYNC_TASK_KEYS, type SyncTaskKey } from '@/lib/data/sync';
+import { getSyncClient, isSyncConfigured } from '@/lib/supabaseAdmin';
+
+export const maxDuration = 60;
 
 /**
  * POST /api/data/sync
@@ -85,6 +88,23 @@ export async function POST(request: Request): Promise<NextResponse> {
 
 /** A health-style read for the scheduler's own logs: what ran, without touching anything. */
 export async function GET(): Promise<NextResponse> {
+  const credentialsConfigured = isSyncConfigured().ok && Boolean(process.env.SYNC_SECRET && process.env.SYNC_SECRET.length >= 16);
+  let databaseStatus: 'not_configured' | 'tables_accessible' | 'tables_unavailable' = 'not_configured';
+  if (isSyncConfigured().ok) {
+    try {
+      const client = getSyncClient();
+      const tables = await Promise.all([
+        'modis_composite_catalog',
+        'modis_area_observations',
+        'modis_area_baselines',
+        'sync_runs',
+      ].map((table) => client.schema('data').from(table).select('*', { head: true, count: 'exact' })));
+      databaseStatus = tables.every((table) => !table.error) ? 'tables_accessible' : 'tables_unavailable';
+    } catch {
+      databaseStatus = 'tables_unavailable';
+    }
+  }
+
   return NextResponse.json(
     {
       ok: true,
@@ -96,7 +116,8 @@ export async function GET(): Promise<NextResponse> {
         // a table", without running a write to find out.
         gated: GATED_SYNC_TASKS.map((t) => ({ task: t.key, requiresTable: `data.${t.table}` })),
         lease_key: 'nexus-data-sync',
-        configured: Boolean(process.env.SYNC_SECRET) && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+        configured: credentialsConfigured,
+        databaseStatus,
       },
       provenance: null,
     },

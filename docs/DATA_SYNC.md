@@ -1,21 +1,20 @@
 # Data sync: how the scheduled pipeline is turned on
 
-The dashboard works without any of this. Every card on `/dashboard/climate`, `/forecasts`,
-`/map`, `/markets` and `/finance` calls the publisher in the request itself, through a typed
-connector, and prints the publisher's own observation date. The sync described here adds two
-things the live path cannot: **history** (price series, climate seasons, exchange-rate time
-series) and **survival of a publisher outage**. It is not a fallback that quietly replaces a
-live figure — the connector layer has no mock path, so a source that is down is shown as down.
+The live dashboards work without persistence: publisher-backed analysis runs through typed
+connectors and shows the observation date. On `/map`, a separate persisted MODIS snapshot is
+also displayed when available and valid; it is never substituted for live pixel analysis. The
+sync adds **history** (price series, climate seasons, exchange-rate time series) and survival
+of publisher outages without inventing a live value.
 
-Nothing in this document has been executed. The migration pack in `supabase/migrations/` is
-awaiting review and the operator pre-flight queries, and no run has ever written to a database
-from this machine (Supabase is not configured here, and `*.supabase.co` does not resolve — see
-`docs/PRODUCTION_READINESS_AUDIT.md`). Treat everything below as instructions, not as a record.
+The deployment instructions below have not been executed from this environment. Supabase
+credentials are not configured here, so migration application, PostgREST exposure, and
+database writes cannot be verified. Treat those deployment states as unknown unless an
+operator confirms them.
 
 ## 1. What runs
 
-`lib/data/sync.ts` → `POST /api/data/sync`. Five tasks run today, in dependency order, and a
-sixth is registered but held back:
+`lib/data/sync.ts` → `POST /api/data/sync`. Five established tasks run today, and three
+migration-gated tasks are held back until their tables are available:
 
 | Task | Publishers | Writes | Roughly |
 | --- | --- | --- | --- |
@@ -24,13 +23,15 @@ sixth is registered but held back:
 | `climate` | Open-Meteo, NASA POWER | `data.daily_climate`, plus the owned columns of `public.environmental_data` | 12 places × (45 days history + 7 days forecast) × 2 publishers |
 | `exchange` | NBE, World Bank (unofficial ETB + annual indicators) | `data.exchange_rate_observations`, `data.economic_indicator_observations` | daily official + monthly unofficial + annual benchmarks, kept separate |
 | `satellite` | NASA GIBS | `data.satellite_layers`, `data.satellite_observations` | 8 sampled points per layer, latest composite |
-| `geo-vectors` | EthioAdmin, GRID3 and CDE ArcGIS services (counts only) | `data.geo_vector_layers` — **not yet, see below** | 12 registry rows, one cheap `returnCountOnly` per layer |
+| `geo-vectors` | EthioAdmin, GRID3 and CDE ArcGIS services (counts only) | `data.geo_vector_layers` — **gated** | 12 registry rows, one cheap `returnCountOnly` per layer |
+| `modis-vegetation` | NASA MOD13Q1.061 through ORNL DAAC | `data.modis_composite_catalog`, `data.modis_area_observations` — **gated** | Up to ten new 16-day composites for one eligible ADM1 boundary per run |
+| `modis-vegetation-baseline` | NASA MOD13Q1.061 through ORNL DAAC | `data.modis_composite_catalog`, `data.modis_area_observations`, `data.modis_area_baselines` — **gated** | One eligible ADM1 boundary per run; baseline is not calculated below 15 passing same-season samples |
 
 ### The gated task: `geo-vectors`
 
-Its table comes from `supabase/migrations/20261030000100_data_geospatial_reference.sql`, which is
-a proposal that has never been applied. So the task is in `GATED_SYNC_TASKS` rather than in the
-running list: before each run, `probeTable('geo_vector_layers')` asks PostgREST for it, and a
+Its table comes from `supabase/migrations/20261030000100_data_geospatial_reference.sql`. The
+task is in `GATED_SYNC_TASKS` rather than in the running list: before each run,
+`probeTable('geo_vector_layers')` asks PostgREST for it, and a
 `PGRST205` (relation not in the exposed schema) leaves the task out of the run entirely. The
 report says so in a `deferred` array — `{ task, reason }`, printed by `scripts/run-sync.mjs` as
 "not run — …" and stored in the run row's `detail` — and `GET /api/data/sync` lists the gated
@@ -41,6 +42,25 @@ not fail the run either: the other five tasks genuinely succeeded, and a permane
 would train the operator to ignore the schedule. A deferred task is neither, and the reason
 string is the database's own words rather than a guess. Applying the migration starts the task
 with no code change.
+
+The MODIS tasks are similarly gated by the additive
+`supabase/migrations/20261217000200_modis_vegetation_persistence.sql` migration. It creates a
+date-catalog table, area-level observed summaries, and derived baseline rows. It does not store
+source pixel grids or user project geometry. RLS is enabled and forced with no policies;
+`anon`/`authenticated` are revoked and the service role gets only the privileges used by the
+sync. Stable product/date/boundary revision/processing keys make each upsert idempotent.
+Failed subset dates are not written as measurements, and sync-run records retain
+incomplete/failed status rather than substituting zero.
+
+`modis-vegetation` checks the latest persisted area date before requesting numerical subsets,
+so a run with no new composite only checks the date catalogs and does not re-ingest old dates.
+It handles one eligible ADM1 boundary per run and at most ten new dates. The weekly baseline
+task also handles one boundary per run and stores sample counts, gaps, and status; anomaly and
+VCI are withheld unless at least 15 same-season samples pass. Only Addis Ababa and Hareri
+currently fit the verified one-subset path. The other nine pinned ADM1 boundaries are reported
+as unsupported coverage, not silently treated as analyzed. ADM2/ADM3/ADM4 and kebele data
+remain disabled because of completeness, geometry, hierarchy, resolution, and licensing
+uncertainties.
 
 What the task will write when it starts, and what it will not: the registry row per layer
 (publisher's live count, our verification count, `count_changed`, stated vintage, licence,
@@ -68,9 +88,9 @@ to hold an advisory lock.
 
 ## 2. Credentials it needs
 
-All four are server-side. None of them is a third-party API key — every publisher wired here
-(Open-Meteo, NASA POWER, HDX, NBE, World Bank, GIBS, geoBoundaries) is keyless, which is why
-`NEXT_PUBLIC_*` variables carry no secret and the browser holds none.
+The service-role key and sync trigger secret are server/scheduler secrets. The Supabase URL
+and anon key are intentionally public (`NEXT_PUBLIC_*`) and remain subject to RLS. None is a
+third-party publisher API key; the integrated publishers are keyless.
 
 | Variable | Where | Needed for |
 | --- | --- | --- |
@@ -90,28 +110,36 @@ keeps serving live publisher data.
 
 ### The current state, stated plainly
 
-As of the `fix/supabase-migration-safety` branch: **the `data` schema is not exposed to the
-REST API, and the six migrations have not been applied anywhere.** Both are deliberate.
-Publishing a schema and applying DDL are configuration/production changes, and this branch
-only prepares files for review.
+The local environment has no `NEXT_PUBLIC_SUPABASE_URL`, service-role key, or sync secret.
+Repository migration documentation says schema exposure and migrations require operator
+review and pre-flight. This checkout cannot confirm whether a remote production database has
+applied them or exposed `data` through PostgREST.
 
 The consequence has to be said out loud rather than inferred from a green build:
 
-- Database persistence is **not operational** on any environment, including a Vercel Preview.
-  A Preview deployment proves the app compiles and the live routes answer; it proves nothing
-  about `data.*`.
+- Database persistence is **not verified** on any environment from this checkout. A Preview
+  deployment proves the app compiles and the live routes answer; it proves nothing about
+  `data.*`.
 - `GET /api/data/status?persisted=1` will report no stored runs (`data.sync` empty, or the
   request fails on the missing schema), and `SourceStatusPanel` will say so. That is the
   correct output for this state, not a bug to fix by faking a row.
 - `POST /api/data/sync` on a Preview either refuses (no `SYNC_SECRET`/service-role key set) or
   runs and records `blocked`/`failed`. Do not schedule it against a Preview.
-- A build passing, a Preview existing, and the migration files being committed are three
-  different things from the six migrations being applied. None of them authorizes the next
-  step; README §3's pre-flight and your review do.
+- A build passing, a Preview existing, and the migration files being committed are different
+  from the migrations being applied. None of them authorizes the next step; README §3's
+  pre-flight and your review do.
+
+Stage 2D's read-only `GET /api/data/sync` now reports credential configuration separately from
+whether the required MODIS tables and `data.sync_runs` can be read through PostgREST. A
+successful table probe establishes reachability, **not** that the exact migration ran or that
+RLS/ACLs match the reviewed SQL; verify those with the migration README's read-only V1–V9
+queries. `GET /api/data/vegetation/persisted?region=...` returns a validated summary when
+available, labels snapshots older than 32 days stale, and reports unavailable/no-data states
+without substituting them for live analysis.
 
 ## 3. Turning it on
 
-1. Review and apply `supabase/migrations/20261026000100…000600` in order, one file per
+1. Review and apply the existing migrations and `20261217000200_modis_vegetation_persistence.sql` in order, one file per
    transaction, after running the P0–P7 pre-flight queries in the README. Apply them through
    the Supabase SQL editor or `supabase db push` — your call, executed by you.
 2. Set the four variables above in the deployment's secret store (never in a committed file).
@@ -122,6 +150,87 @@ The consequence has to be said out loud rather than inferred from a green build:
 4. Add a scheduler. It needs only the URL and `SYNC_SECRET`; it never needs the service-role
    key, which is why the trigger is an HTTP call and not a local script with database access.
 
+### Stage 2D production activation checklist
+
+The code in a feature branch does not activate a production database or schedule. Before
+running either MODIS task, the repository owner must:
+
+1. Review the existing migration pack and pre-flight queries, then apply pending files in
+   timestamp order, one reviewed file per transaction, through Supabase SQL Editor or the
+   Supabase CLI. `supabase db push` applies every pending migration; do not use it unless the
+   owner has reviewed the entire pending set. The vegetation migration depends on the earlier
+   `data` schema and service-role grants.
+2. Expose the `data` schema to PostgREST using the hosted project's API settings, reload the
+   schema cache, and run the README V1–V9 checks. Confirm RLS is enabled/forced, no
+   anon/authenticated policies or grants exist, and service-role privileges are as intended.
+3. Configure `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and a randomly generated
+   `SYNC_SECRET` (at least 16 characters) in the Vercel server environment. Keep the service
+   role and sync secret out of GitHub repository variables, client bundles, logs, and local
+   output. Redeploy after changing environment settings.
+4. Configure the GitHub Actions repository variable `SYNC_URL` to the canonical production
+   HTTPS application URL and the Actions secret `SYNC_SECRET` to the same trigger secret.
+   The workflow runner does not need the database service-role key. These scheduled workflows
+   only become active when present on the repository's default branch (`main`); dispatching
+   them from an unmerged feature branch is not production verification.
+5. Check `GET /api/data/sync` for credentials and database-table reachability. This is a
+   read-only probe, not proof of RLS; inspect the SQL checks separately. Then trigger one
+   manual `modis-vegetation` run and inspect the JSON result and SQL row counts before
+   repeating it. Compare primary-key counts before/after the repeat to establish
+   duplicate-prevention behavior. Do the baseline task separately.
+
+Run these **read-only** checks in the Supabase SQL Editor for the three new tables. Expect all
+three tables to exist with RLS both enabled and forced; `anon`/`authenticated` effective
+privileges false; service-role `SELECT`, `INSERT`, and `UPDATE` true; and no policies. The
+constraint query should show a primary key on each table and no foreign keys (boundary/source
+identifiers intentionally remain versioned provenance, not references to mutable catalogs).
+
+```sql
+select c.relname,
+       c.relrowsecurity as rls_enabled,
+       c.relforcerowsecurity as rls_forced,
+       has_table_privilege('anon', c.oid, 'select') as anon_select,
+       has_table_privilege('authenticated', c.oid, 'select') as authenticated_select,
+       has_table_privilege('service_role', c.oid, 'select') as service_select,
+       has_table_privilege('service_role', c.oid, 'insert') as service_insert,
+       has_table_privilege('service_role', c.oid, 'update') as service_update
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'data'
+  and c.relname in ('modis_composite_catalog', 'modis_area_observations', 'modis_area_baselines')
+  and c.relkind = 'r'
+order by c.relname;
+
+select schemaname, tablename, policyname
+from pg_policies
+where schemaname = 'data'
+  and tablename in ('modis_composite_catalog', 'modis_area_observations', 'modis_area_baselines');
+
+select conrelid::regclass as table_name, conname, contype, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid in (
+  'data.modis_composite_catalog'::regclass,
+  'data.modis_area_observations'::regclass,
+  'data.modis_area_baselines'::regclass
+)
+order by table_name, conname;
+```
+
+After two identical controlled task runs, this duplicate check must return no rows:
+
+```sql
+select product_id, collection_version, boundary_scope, boundary_id, boundary_revision,
+       observed_on, processing_version, count(*) as copies
+from data.modis_area_observations
+group by product_id, collection_version, boundary_scope, boundary_id, boundary_revision,
+         observed_on, processing_version
+having count(*) > 1;
+```
+
+At the 2026-12-17 Stage 2D check, production's read-only sync endpoint reported
+`configured: false`, did not list the MODIS tasks, and the production vegetation area route
+returned 404. The MODIS workflows were not listed among workflows on `main`. Those are
+deployment-state observations; no synchronization POST or database write was attempted.
+
 **crontab / systemd** — `SYNC_URL` and `SYNC_SECRET` come from the environment;
 `scripts/run-sync.mjs` prints neither:
 
@@ -131,11 +240,12 @@ SYNC_URL=https://your-app.example.com SYNC_SECRET='…' npm run sync:data
 SYNC_URL=https://your-app.example.com SYNC_SECRET='…' node scripts/run-sync.mjs --tasks market-prices
 ```
 
-Exit codes: `0` wrote something, `1` the run was blocked or a task failed, `2` transport error
-or missing `SYNC_SECRET` — so a cron line that mails failures on non-zero is enough.
+Exit codes: `0` no task failed (partial tasks are reported but remain non-fatal unless
+`--fail-on-partial` is supplied), `1` the run was blocked or a task failed, `2` transport error
+or missing `SYNC_SECRET`.
 
-**GitHub Actions** — a scheduled workflow that calls the same script, with both values as
-secrets:
+**GitHub Actions** — the MODIS schedules call the same script. Configure repository variable
+`SYNC_URL` and secret `SYNC_SECRET`:
 
 ```yaml
 on:
@@ -153,6 +263,13 @@ jobs:
           SYNC_URL: ${{ vars.SYNC_URL }}
           SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
 ```
+
+`modis-vegetation-sync.yml` runs daily at 06:20 UTC (09:20 EAT). The separate
+`modis-vegetation-baseline.yml` runs weekly on Sunday at 07:00 UTC (10:00 EAT). Both also
+support manual dispatch and pass `--fail-on-partial`, so unsupported coverage or incomplete
+composites do not produce a green scheduled check. The server-side sync route is limited to 60
+seconds; baseline work is kept separate from the daily composite sync to avoid combining two
+expensive jobs.
 
 **Vercel Cron** — `vercel.json` with a POST is the shortest version, but it sends no bearer
 token, so it only works behind a platform-level secret header. Not configured in this repo: the
@@ -172,6 +289,10 @@ Vercel is the platform, prefer a Cron Job hitting an endpoint that reads
   figure cannot be written as if it were today's rate.
 - `satellite`: daily at most; a composite appears every 8–16 days regardless, and
   `data.satellite_layers.latest_available_date` records what is actually there.
+- `modis-vegetation`: daily catalog check; a numerical area subset is fetched only when a new
+  16-day composite exists, then upserted for one validated ADM1 boundary.
+- `modis-vegetation-baseline`: weekly, one ADM1 boundary per run. It is separate because a
+  same-season baseline can require up to 20 additional single-date raster subsets.
 - A safe single schedule is one run per day. There is no benefit to hourly, and the publishers
   would notice.
 
@@ -181,12 +302,16 @@ Vercel is the platform, prefer a Cron Job hitting an endpoint that reads
 latest run per source from `data.v_source_freshness`. `components/data/SourceStatusPanel.tsx`
 renders it under "Stored pipeline"; when the list is empty it says so plainly, because an empty
 sync list is a real state, not an error. `GET /api/data/sync` lists the task names and whether
-the endpoint is configured, and never reveals the secret.
+the endpoint credentials are configured, whether the MODIS persistence tables are reachable
+through PostgREST, and the gated tasks; it never reveals the secret. Database reachability does
+not validate row-level security or prove migration provenance.
 
-That freshness view is the only SQL the application reads. The sync is, as of this writing, a
-**history writer with no reader**: the dashboard keeps calling publishers directly, so a
-successful run cannot change what a farmer sees until a route is pointed at `data.*`. Say
-"history is being accumulated", not "the dashboard now uses the database".
+`GET /api/data/vegetation/persisted?region=...` reads only the most recent validated area
+aggregate, baseline, catalog date, and bounded sync-run metadata for that pinned ADM1 unit.
+The map displays it separately from the interactive live-provider analysis; stale or invalid
+database rows are labeled or withheld and never replace the live result. The public route
+returns summary/provenance fields only, not service credentials, raw raster pixels, or project
+geometry.
 
 ### Proving a write actually landed
 
