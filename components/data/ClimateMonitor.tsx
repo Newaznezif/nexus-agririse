@@ -125,12 +125,28 @@ interface SamplePayload {
   withinEthiopia: boolean;
 }
 
+interface ClimateIndicesPayload {
+  observedThrough: string;
+  baselinePeriod: string;
+  scales: {
+    scaleMonths: number;
+    value: number | null;
+    status: 'available' | 'current-period-incomplete' | 'baseline-incomplete' | 'distribution-unavailable';
+    baselineSamples: number;
+    zeroFrequency: number | null;
+    coverageDays: number;
+    expectedDays: number;
+  }[];
+  withinEthiopia: boolean;
+}
+
 export const ClimateMonitor = () => {
   const [place, setPlace] = useState<SelectedPlace>(ADDIS);
   const base = locationParams(place);
 
   const weather = useLiveData<WeatherPayload>(`/api/data/weather?${base}&days=7&pastDays=7`);
   const agro = useLiveData<AgroPayload>(`/api/data/agroclimate?${base}&days=45`);
+  const climateIndices = useLiveData<ClimateIndicesPayload>(`/api/data/climate-indices?${base}`);
   const coords = coordinateParams(place);
   const ndvi = useLiveData<SamplePayload>(`/api/data/geospatial?view=sample&layer=VIIRS_SNPP_NDVI_8Day&${coords}`);
   const imerg = useLiveData<SamplePayload>(`/api/data/geospatial?view=sample&layer=IMERG_Precipitation_Rate&${coords}`);
@@ -417,6 +433,52 @@ export const ClimateMonitor = () => {
             The sampled footprint is one tile pixel — hundreds of metres across — not the farmer’s plot. Neither product measures yield or soil conditions; the
             band wording above is the publisher’s own.
           </p>
+        </Panel>
+
+        <Panel
+          title="Standardized Precipitation Index (SPI)"
+          hint="Monthly precipitation relative to the 1991–2020 climate baseline. Negative values are drier than usual; positive values are wetter. Historical source: Open-Meteo ERA5-Land reanalysis."
+          right={climateIndices.refreshing && <Refreshing />}
+        >
+          {climateIndices.loading && <Loading label="Comparing monthly rainfall with the 30-year baseline" />}
+          {!climateIndices.loading && climateIndices.error && (
+            <SourceUnavailable error={climateIndices.error} source="Open-Meteo ERA5-Land" />
+          )}
+          {climateIndices.data && (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {climateIndices.data.scales.map((scale) => (
+                  <Metric
+                    key={scale.scaleMonths}
+                    label={`SPI-${scale.scaleMonths}`}
+                    value={scale.status === 'available' ? fmt(scale.value, 2) : '—'}
+                    unit="σ"
+                  />
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-3 leading-relaxed">
+                Latest complete month: {climateIndices.data.observedThrough}. Baseline: {climateIndices.data.baselinePeriod}.
+                {' '}Each rolling month requires at least 90% daily coverage; the baseline requires 30 monthly samples.
+                {' '}SPI is a standardized index, not a probability; extreme tail values should be interpreted cautiously.
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
+                {climateIndices.data.scales.map((scale) => (
+                  <p key={`status-${scale.scaleMonths}`} className="text-[10px] text-gray-500 dark:text-gray-400">
+                    SPI-{scale.scaleMonths}: {scale.status === 'available'
+                      ? `${scale.baselineSamples}/30 baseline samples`
+                      : scale.status === 'current-period-incomplete'
+                        ? `incomplete current rainfall data (${scale.coverageDays}/${scale.expectedDays} days)`
+                        : scale.status === 'baseline-incomplete'
+                          ? `incomplete baseline (${scale.baselineSamples}/30 samples)`
+                          : 'precipitation distribution could not be fitted'}
+                  </p>
+                ))}
+              </div>
+              <div className="mt-3">
+                <ProvenanceLabel provenance={climateIndices.provenance} context={place.name} />
+              </div>
+            </>
+          )}
         </Panel>
       </div>
 
