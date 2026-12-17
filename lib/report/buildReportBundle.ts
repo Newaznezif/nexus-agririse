@@ -15,7 +15,12 @@ import type {
 import { getUsdRateSeries } from '@/lib/data/nbeExchange';
 import { nonAnswerProvenance } from '@/lib/data/sources';
 import { getWeatherForecast } from '@/lib/data/openMeteo';
-import { computeRainfallAnomaly, getAgroclimateDaily, getAgroclimateNormals } from '@/lib/data/nasaPower';
+import {
+  computeRainfallAnomaly,
+  computeTemperatureAnomaly,
+  getAgroclimateDaily,
+  getAgroclimateNormals,
+} from '@/lib/data/nasaPower';
 import { getBenchmarkIndicators, getUnofficialRateSeries, WB_BENCHMARKS } from '@/lib/data/worldBank';
 import { getCommodityHistory, getGrainOverview, getMarketSnapshot } from '@/lib/data/wfpMarketPrices';
 import { resolveScope } from './scope';
@@ -186,8 +191,11 @@ async function buildClimateSection(scope: ReportScope, req: ReportRequest): Prom
   );
 
   const powerEvidence = evidenceFrom('climate.power', 'climate', daily, (series) => {
-    const anomaly: DerivedFigure | null = normals.ok
-      ? anomalyFigure(series.daily, normals.data.normals, daily.provenance, periodLabel, scope)
+    const anomalies: DerivedFigure[] | null = normals.ok
+      ? [
+          anomalyFigure(series.daily, normals.data.normals, daily.provenance, periodLabel, scope, 90),
+          temperatureAnomalyFigure(series.daily, normals.data.normals, daily.provenance, periodLabel, scope, 90),
+        ]
       : null;
     return {
       tables: [
@@ -198,8 +206,8 @@ async function buildClimateSection(scope: ReportScope, req: ReportRequest): Prom
           [{ label: 'Rainfall', points: series.daily.map((d) => ({ x: d.date, y: d.precipitationMm })) }],
           'A modelled reanalysis product, not a rain gauge.'),
       ],
-      derived: anomaly ? [anomaly] : [],
-      caveats: anomaly ? [] : [`Rainfall anomaly omitted: no climatology normals available for this cell (${normals.ok ? 'unexpected' : normals.error.message}).`],
+      derived: anomalies ?? [],
+      caveats: anomalies ? [] : [`Climate anomalies omitted: no climatology normals available for this cell (${normals.ok ? 'unexpected' : normals.error.message}).`],
     };
   });
 
@@ -224,17 +232,46 @@ function anomalyFigure(
   provenance: Provenance,
   periodLabel: string,
   scope: ReportScope,
+  requestedDays: number,
 ): DerivedFigure {
-  const anomaly = computeRainfallAnomaly(daily, normals, periodLabel);
+  const anomaly = computeRainfallAnomaly(daily, normals, periodLabel, requestedDays);
   return {
     evidenceId: 'climate.rainfall-anomaly',
-    label: anomaly.sufficientCoverage
-      ? `Rainfall over ${periodLabel}, against normals for the same grid cell`
-      : `Rainfall over ${periodLabel} — only ${anomaly.daysWithData} of ${anomaly.daysRequested} days carried data, so this is not a season total`,
+    label: !anomaly.baselineAvailable
+      ? `Rainfall over ${periodLabel} — a complete monthly normal baseline is unavailable`
+      : !anomaly.sufficientCoverage
+        ? `Rainfall over ${periodLabel} — only ${anomaly.daysWithData} of ${anomaly.daysRequested} days carried data`
+        : `Rainfall over ${periodLabel}, against normals for the same grid cell`,
     // An uncomputable percentage stays null rather than becoming "normal".
     value: anomaly.anomalyPct,
     units: '% deviation from the normal sum',
-    formula: `(Σ daily PRECTOTCORR over the window − Σ(monthly PRECTOTCORR normal × days of that month covered)) ÷ Σ(monthly normal × days covered) × 100. Computed by this application from NASA POWER values for ${describeLocation(scope)}; no publisher releases this figure.`,
+    formula: `(Σ daily PRECTOTCORR on valid days − Σ(monthly PRECTOTCORR normal × valid days in that month)) ÷ Σ(monthly normal × valid days) × 100. Shown only with ≥60% coverage and all required monthly normals. Computed from NASA POWER values for ${describeLocation(scope)}; no publisher releases this figure.`,
+    inputs: ['climate.agroclimate', 'climate.normals.monthly'],
+    valueKind: 'estimated',
+    quality: anomaly.sufficientCoverage ? 'medium' : 'low',
+    provenance,
+  };
+}
+
+function temperatureAnomalyFigure(
+  daily: AgroclimateDailyPoint[],
+  normals: MonthlyNormal[],
+  provenance: Provenance,
+  periodLabel: string,
+  scope: ReportScope,
+  requestedDays: number,
+): DerivedFigure {
+  const anomaly = computeTemperatureAnomaly(daily, normals, periodLabel, requestedDays);
+  return {
+    evidenceId: 'climate.temperature-anomaly',
+    label: !anomaly.baselineAvailable
+      ? `Mean temperature over ${periodLabel} — a complete monthly normal baseline is unavailable`
+      : !anomaly.sufficientCoverage
+        ? `Mean temperature over ${periodLabel} — only ${anomaly.daysWithData} of ${anomaly.daysRequested} days carried data`
+        : `Mean temperature over ${periodLabel}, against normals for the same grid cell`,
+    value: anomaly.anomalyC,
+    units: '°C difference from monthly normal',
+    formula: `Mean of daily (T2M_MAX + T2M_MIN) / 2 minus the day-weighted monthly T2M climatology normal. Shown only with ≥60% coverage and all required monthly normals. Computed from NASA POWER values for ${describeLocation(scope)}; no publisher releases this figure.`,
     inputs: ['climate.agroclimate', 'climate.normals.monthly'],
     valueKind: 'estimated',
     quality: anomaly.sufficientCoverage ? 'medium' : 'low',

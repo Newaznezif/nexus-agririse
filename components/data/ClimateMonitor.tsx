@@ -97,7 +97,18 @@ interface AgroPayload {
     anomalyPct: number | null;
     daysWithData: number;
     daysRequested: number;
+    baselineAvailable: boolean;
     sufficientCoverage: boolean;
+    temperature: {
+      period: string;
+      observedMeanC: number | null;
+      expectedMeanC: number | null;
+      anomalyC: number | null;
+      daysWithData: number;
+      daysRequested: number;
+      baselineAvailable: boolean;
+      sufficientCoverage: boolean;
+    };
     valueKind: 'estimated';
   } | null;
 }
@@ -332,16 +343,51 @@ export const ClimateMonitor = () => {
                     {fmt(anomaly.observedMm, 1)} mm fell against {fmt(anomaly.expectedMm, 1)} mm of climatology for {anomaly.period}:{' '}
                     <strong>
                       {anomaly.anomalyPct === null
-                        ? 'not computable from the data returned'
+                        ? anomaly.daysWithData === 0
+                          ? 'not computable because no valid rainfall values were returned'
+                          : !anomaly.baselineAvailable
+                            ? 'not computable because a monthly normal is missing'
+                            : anomaly.expectedMm <= 0
+                              ? 'not defined because expected rainfall is zero'
+                              : 'not shown because data coverage is below 60%'
                         : `${anomaly.anomalyPct > 0 ? '+' : ''}${fmt(anomaly.anomalyPct, 0)}%`}
                     </strong>
                     .
                   </p>
                   <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-1.5 leading-relaxed">
-                    Ratio of two published quantities (POWER daily against POWER 30-year normals for the same cell). Coverage{' '}
+                    Compared valid observed days with the POWER monthly normal for the same grid cell. Coverage{' '}
                     {anomaly.daysWithData}/{anomaly.daysRequested} days
                     {anomaly.sufficientCoverage ? '' : ' — too sparse to present as a season total'}.
                   </p>
+                  {anomaly.temperature && (
+                    <div className="mt-4 border-t border-amber-200/70 dark:border-amber-900/40 pt-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">
+                        Mean temperature anomaly — computed here, not published
+                      </p>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 mt-1.5">
+                        {anomaly.temperature.observedMeanC === null
+                          ? 'No valid daily maximum/minimum pairs were returned.'
+                          : `Observed mean ${fmt(anomaly.temperature.observedMeanC, 1)} °C ${
+                              anomaly.temperature.expectedMeanC === null
+                                ? 'with no complete monthly climatology baseline'
+                                : `versus ${fmt(anomaly.temperature.expectedMeanC, 1)} °C climatology`
+                            }: `}
+                        {anomaly.temperature.observedMeanC !== null && (
+                          <strong>
+                            {anomaly.temperature.anomalyC === null
+                              ? !anomaly.temperature.baselineAvailable
+                                ? 'not computable because a monthly normal is missing'
+                                : 'not shown because data coverage is below 60%'
+                              : `${anomaly.temperature.anomalyC > 0 ? '+' : ''}${fmt(anomaly.temperature.anomalyC, 1)} °C`}
+                          </strong>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-1.5">
+                        Daily mean is the average of POWER daily maximum and minimum temperature; compared with monthly T2M normals. Coverage{' '}
+                        {anomaly.temperature.daysWithData}/{anomaly.temperature.daysRequested} days.
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 agro.data?.normalsUnavailableReason && (
