@@ -14,6 +14,7 @@ import type {
 } from '@/lib/data/types';
 import { getUsdRateSeries } from '@/lib/data/nbeExchange';
 import { nonAnswerProvenance } from '@/lib/data/sources';
+import { getModisVegetationHistory } from '@/lib/data/modisNdvi';
 import { getWeatherForecast } from '@/lib/data/openMeteo';
 import {
   computeRainfallAnomaly,
@@ -293,6 +294,7 @@ async function buildGeospatialSection(scope: ReportScope, composites: number): P
   for (const layerId of REPORT_LAYERS) {
     evidence.push(await geospatialEvidence(scope, layerId, location, composites));
   }
+  evidence.push(await modisVegetationEvidence(location));
 
   return section('geospatial', 'Satellite and landscape', scope, evidence, [
     // Decision recorded in the contract rather than in prose elsewhere: imagery may be embedded,
@@ -301,6 +303,146 @@ async function buildGeospatialSection(scope: ReportScope, composites: number): P
     'Every value below is one pixel of one composite at one coordinate. No regional or national average is computed, and a greenness reading is not a yield estimate.',
     scopeNote(scope),
   ]);
+}
+
+async function modisVegetationEvidence(location: LocationRef): Promise<ReportEvidence> {
+  const evidenceId = 'geospatial.mod13q1-history';
+  const result = await getModisVegetationHistory(location.latitude, location.longitude, true);
+  if (!result.ok) {
+    return evidenceOf(evidenceId, 'geospatial', { provenance: result.provenance, error: result.error });
+  }
+
+  const data = result.data;
+  const rows: Row[] = data.observations.map((observation) => ({
+    date: observation.date,
+    ndviRaw: observation.ndviRaw,
+    ndviScaled: observation.ndviScaled,
+    acceptedNdvi: observation.ndvi,
+    pixelReliability: observation.pixelReliability,
+    viQuality: observation.viQuality,
+    quality: observation.quality,
+    qualityReason: observation.qualityReason,
+  }));
+  const acceptedCount = data.qualitySummary.accepted;
+  const baseline = data.baseline;
+  const baselineQuality: 'high' | 'medium' | 'low' = baseline.sampleCount >= 18 && baseline.failedYears.length === 0 ? 'high' : 'medium';
+  const chart = acceptedCount >= MIN_TREND_POINTS
+    ? lineChart(
+        `${evidenceId}.series`,
+        'MOD13Q1 NDVI at one MODIS pixel',
+        'NDVI ratio',
+        result.provenance,
+        'single-pixel',
+        [{
+          label: 'Quality-screened NDVI (rank 0 and vetted rank 1)',
+          points: data.observations.map((observation) => ({ x: observation.date, y: observation.ndvi })),
+        }],
+        'Rank 1 values that fail detailed QA, cloudy/snow pixels, missing data, and invalid values are left as gaps.',
+      )
+    : emptyChart(
+        `${evidenceId}.series`,
+        'MOD13Q1 NDVI at one MODIS pixel',
+        'NDVI ratio',
+        'observed',
+        'single-pixel',
+        `Only ${acceptedCount} of the latest ${data.observations.length} composites pass the detailed product quality screen; a trend needs at least ${MIN_TREND_POINTS} trusted observations.`,
+        result.provenance,
+      );
+
+  return evidenceOf(evidenceId, 'geospatial', { provenance: result.provenance, error: null }, {
+    tables: [
+      table(`${evidenceId}.observations`, 'Latest NASA MODIS Terra MOD13Q1.061 observations', [
+        { key: 'date', label: 'Composite date', units: null },
+        { key: 'ndviRaw', label: 'Raw NDVI integer', units: null },
+        { key: 'ndviScaled', label: 'Scaled NDVI', units: 'ratio' },
+        { key: 'acceptedNdvi', label: 'Quality-screened NDVI', units: 'ratio' },
+        { key: 'pixelReliability', label: 'Pixel reliability rank', units: null },
+        { key: 'viQuality', label: 'VI quality bit field', units: null },
+        { key: 'quality', label: 'Quality status', units: null },
+        { key: 'qualityReason', label: 'Quality decision', units: null },
+      ], rows, result.provenance, 10),
+      table(`${evidenceId}.monthly`, 'Monthly means of available 16-day composites', [
+        { key: 'month', label: 'Composite month', units: null },
+        { key: 'meanNdvi', label: 'Mean quality-screened NDVI', units: 'ratio' },
+        { key: 'acceptedObservations', label: 'Accepted composites', units: null },
+        { key: 'rejectedObservations', label: 'Rejected composites', units: null },
+      ], data.monthlyAggregates.map((aggregate) => ({
+        month: aggregate.month,
+        meanNdvi: aggregate.meanNdvi,
+        acceptedObservations: aggregate.acceptedObservations,
+        rejectedObservations: aggregate.rejectedObservations,
+      })), result.provenance, 12),
+      ...(baseline.referenceDates.length > 0
+        ? [table(`${evidenceId}.baseline-references`, `${baseline.period} seasonal reference dates`, [
+            { key: 'year', label: 'Baseline year', units: null },
+            { key: 'date', label: 'Selected MODIS composite', units: null },
+            { key: 'offsetDays', label: 'Days from target seasonal window', units: 'days' },
+          ], baseline.referenceDates.map((reference) => ({
+            year: reference.year,
+            date: reference.date,
+            offsetDays: reference.offsetDays,
+          })), result.provenance, 20)]
+        : []),
+      ...(baseline.observations.length > 0
+        ? [table(`${evidenceId}.baseline-observations`, 'Quality-screened seasonal baseline pixel observations', [
+            { key: 'date', label: 'Composite date', units: null },
+            { key: 'ndviRaw', label: 'Raw NDVI integer', units: null },
+            { key: 'ndviScaled', label: 'Scaled NDVI', units: 'ratio' },
+            { key: 'ndvi', label: 'Accepted NDVI', units: 'ratio' },
+            { key: 'pixelReliability', label: 'Pixel reliability rank', units: null },
+            { key: 'viQuality', label: 'VI quality bit field', units: null },
+            { key: 'quality', label: 'Quality status', units: null },
+          ], baseline.observations.map((observation) => ({
+            date: observation.date,
+            ndviRaw: observation.ndviRaw,
+            ndviScaled: observation.ndviScaled,
+            ndvi: observation.ndvi,
+            pixelReliability: observation.pixelReliability,
+            viQuality: observation.viQuality,
+            quality: observation.quality,
+          })), result.provenance, 20)]
+        : []),
+    ],
+    charts: [chart],
+    derived: [
+      ...(baseline.anomaly === null
+        ? []
+        : [{
+            evidenceId: `${evidenceId}.seasonal-anomaly`,
+            label: `Seasonal NDVI anomaly on ${baseline.currentDate}`,
+            value: baseline.anomaly,
+            units: 'NDVI ratio difference',
+            formula: `Quality-screened NDVI on ${baseline.currentDate} minus the arithmetic mean of ${baseline.sampleCount} quality-screened MOD13Q1 observations selected one per year within ±8 calendar days of the same seasonal window during ${baseline.period}. At least ${baseline.minimumSamples} valid years are required.`,
+            inputs: [`${evidenceId}.observations`, `${evidenceId}.baseline-observations`],
+            valueKind: 'estimated' as const,
+            quality: baselineQuality,
+            provenance: result.provenance,
+          } satisfies DerivedFigure]),
+      ...(baseline.vci === null
+        ? []
+        : [{
+            evidenceId: `${evidenceId}.vci`,
+            label: `Vegetation Condition Index on ${baseline.currentDate}`,
+            value: baseline.vci,
+            units: '% of seasonal baseline NDVI range',
+            formula: `100 × (quality-screened NDVI on ${baseline.currentDate} − the minimum of ${baseline.sampleCount} valid same-season MOD13Q1 observations) ÷ (their maximum − their minimum), for ${baseline.period}. At least ${baseline.minimumSamples} valid years and a non-constant baseline range are required.`,
+            inputs: [`${evidenceId}.observations`, `${evidenceId}.baseline-observations`],
+            valueKind: 'estimated' as const,
+            quality: baselineQuality,
+            provenance: result.provenance,
+          } satisfies DerivedFigure]),
+    ],
+    caveats: [
+      `The product archive reports ${data.availableObservationCount} dates from ${data.historyStartDate ?? 'an unknown start'} through ${data.latestAvailableDate ?? 'an unknown latest date'}; this on-demand report reads only the latest 10.`,
+      `Nominal resolution is 250 m; the service reports ${data.pixelSizeMeters === null ? 'no effective pixel size' : `${data.pixelSizeMeters.toFixed(1)} m`} at this coordinate. One pixel is not a woreda, kebele, project, or farm average.`,
+      'MOD13Q1 NDVI is a NASA-computed 16-day composite, not a daily or weekly measurement. Monthly summaries group composite dates and do not interpolate missing observations.',
+      baseline.reason,
+      ...(data.historyFailures.length > 0
+        ? [`The numeric provider did not return ${data.historyFailures.length} of the latest 10 requested dates; those gaps remain null and are not interpolated.`]
+        : []),
+      'The reported NASA/ORNL web-service page provides a citation DOI but does not state separate raw-data redistribution terms; verify those terms before redistributing source pixels.',
+    ],
+  });
 }
 
 async function geospatialEvidence(scope: ReportScope, layerId: string, location: LocationRef, composites: number): Promise<ReportEvidence> {

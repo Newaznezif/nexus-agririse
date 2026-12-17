@@ -142,14 +142,60 @@ interface ClimateIndexScalePayload {
   expectedDays: number;
 }
 
+interface VegetationObservationPayload {
+  date: string;
+  ndviRaw: number | null;
+  ndviScaled: number | null;
+  ndvi: number | null;
+  pixelReliability: number | null;
+  viQuality: number | null;
+  quality: string;
+  qualityAccepted: boolean;
+  qualityReason: string;
+}
+
+interface VegetationPayload {
+  product: string;
+  nominalResolutionMeters: number;
+  pixelSizeMeters: number | null;
+  historyStartDate: string | null;
+  latestAvailableDate: string | null;
+  availableObservationCount: number;
+  observations: VegetationObservationPayload[];
+  monthlyAggregates: { month: string; meanNdvi: number | null; acceptedObservations: number; rejectedObservations: number }[];
+  historyFailures: { date: string; code: string; message: string }[];
+  qualitySummary: { accepted: number; screenedMarginal: number; marginal: number; cloud: number; snow: number; invalidOrMissing: number };
+  baseline: {
+    period: string;
+    minimumSamples: number;
+    status: string;
+    currentDate: string | null;
+    anomaly: number | null;
+    vci: number | null;
+    sampleCount: number;
+    candidateCount: number;
+    missingYears: number[];
+    failedYears: number[];
+    referenceDates: { year: number; date: string; offsetDays: number }[];
+    observations: VegetationObservationPayload[];
+    reason: string;
+  };
+  freshness: { daysSinceObservation: number | null; staleAfterDays: number; stale: boolean };
+}
+
 export const ClimateMonitor = () => {
   const [place, setPlace] = useState<SelectedPlace>(ADDIS);
+  const [baselineForLocation, setBaselineForLocation] = useState<string | null>(null);
   const base = locationParams(place);
 
   const weather = useLiveData<WeatherPayload>(`/api/data/weather?${base}&days=7&pastDays=7`);
   const agro = useLiveData<AgroPayload>(`/api/data/agroclimate?${base}&days=45`);
   const climateIndices = useLiveData<ClimateIndicesPayload>(`/api/data/climate-indices?${base}`);
   const coords = coordinateParams(place);
+  const includeVegetationBaseline = baselineForLocation === coords;
+  const vegetation = useLiveData<VegetationPayload>(
+    `/api/data/vegetation?${coords}&baseline=${includeVegetationBaseline ? '1' : '0'}`,
+  );
   const ndvi = useLiveData<SamplePayload>(`/api/data/geospatial?view=sample&layer=VIIRS_SNPP_NDVI_8Day&${coords}`);
   const imerg = useLiveData<SamplePayload>(`/api/data/geospatial?view=sample&layer=IMERG_Precipitation_Rate&${coords}`);
 
@@ -168,6 +214,10 @@ export const ClimateMonitor = () => {
         'Min °C': d.temperatureMinC,
       })),
     [daily],
+  );
+  const vegetationRows = useMemo(
+    () => (vegetation.data?.observations ?? []).map((row) => ({ date: row.date, ndvi: row.ndvi })),
+    [vegetation.data],
   );
 
   const agroDays = agro.data?.daily ?? [];
@@ -423,8 +473,119 @@ export const ClimateMonitor = () => {
         </Panel>
 
         <Panel
-          title="Satellite reading for this point"
-          hint="A physical value read out of the published tile for this exact coordinate, decoded with the publisher’s own colour map."
+          title="Vegetation history (MOD13Q1.061)"
+          hint="NASA's numerical MODIS Terra 16-day NDVI product, quality-screened at this coordinate. This is a pixel sample, not a local administrative average."
+          right={vegetation.refreshing && <Refreshing />}
+        >
+          {vegetation.loading && <Loading label="Reading MODIS vegetation observations" />}
+          {!vegetation.loading && vegetation.error && (
+            <SourceUnavailable error={vegetation.error} source="NASA MODIS via ORNL DAAC" />
+          )}
+          {vegetation.data && (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <Metric label="Quality-screened observations" value={`${vegetation.data.qualitySummary.accepted}/${vegetation.data.observations.length}`} />
+                <Metric
+                  label="Marginal passed / rejected"
+                  value={`${vegetation.data.qualitySummary.screenedMarginal} / ${vegetation.data.qualitySummary.marginal}`}
+                />
+                <Metric label="Snow / cloud (excluded)" value={`${vegetation.data.qualitySummary.snow} / ${vegetation.data.qualitySummary.cloud}`} />
+                <Metric label="Pixel footprint" value={fmt(vegetation.data.pixelSizeMeters ?? vegetation.data.nominalResolutionMeters, 0)} unit="m" />
+              </div>
+              {vegetation.data.qualitySummary.accepted >= 3 ? (
+                <div className="h-56 mt-4">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={vegetationRows} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} tick={{ fontSize: 10 }} />
+                      <YAxis domain={[-0.2, 1]} tickFormatter={(value: number) => value.toFixed(1)} tick={{ fontSize: 10 }} />
+                      <Tooltip
+                        labelFormatter={(value) => `Composite date ${value}`}
+                        formatter={(value) => [value === null || value === undefined ? 'No good-quality value' : Number(value).toFixed(3), 'NDVI']}
+                      />
+                      <Line type="monotone" dataKey="ndvi" name="Good-quality NDVI" stroke="#059669" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="mt-4 rounded-lg bg-amber-50 dark:bg-amber-950/30 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+                  Only {vegetation.data.qualitySummary.accepted} of the latest {vegetation.data.observations.length} composites meet the documented quality screen. A trend is withheld until at least three trusted observations are available.
+                </p>
+              )}
+              {vegetation.data.historyFailures.length > 0 && (
+                <p className="mt-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                  The source did not return {vegetation.data.historyFailures.length} of the requested dates; those gaps are left blank and are not interpolated.
+                </p>
+              )}
+              <div className="mt-3 space-y-1 text-[11px] text-gray-600 dark:text-gray-400">
+                <p>
+                  Showing {vegetation.data.observations.length} of {vegetation.data.availableObservationCount} available composites
+                  {vegetation.data.historyStartDate ? `; archive begins ${vegetation.data.historyStartDate}` : ''}.
+                  {' '}Latest observation: {vegetation.data.latestAvailableDate ?? 'unknown'}
+                  {vegetation.data.freshness.daysSinceObservation !== null
+                    ? ` (${vegetation.data.freshness.daysSinceObservation} days old${vegetation.data.freshness.stale ? ', stale' : ''})`
+                    : ''}.
+                </p>
+                <p>
+                  MOD13Q1 is a 16-day composite at nominal 250 m. The selected pixel measures about {fmt(vegetation.data.pixelSizeMeters ?? vegetation.data.nominalResolutionMeters, 0)} m here.
+                  {' '}                  Rank 0 and rank 1 pixels passing detailed VI-quality checks are plotted; rejected values remain in the response with their raw scale and QA fields.
+                </p>
+                <p>
+                  {includeVegetationBaseline
+                    ? `Seasonal anomaly and VCI use a matched ${vegetation.data.baseline.period} baseline; at least ${vegetation.data.baseline.minimumSamples} valid same-season observations are required.`
+                    : `No anomaly or VCI is reported yet: the default view returns only the latest 10 dates. Load the matched ${vegetation.data.baseline.period} seasonal baseline to request one composite per reference year.`}
+                </p>
+              </div>
+              {!includeVegetationBaseline ? (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setBaselineForLocation(coords)}
+                    className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  >
+                    Load {vegetation.data.baseline.period} seasonal baseline
+                  </button>
+                  <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+                    Loads up to 20 historical pixel samples. An NDVI anomaly is a greenness deviation, not by itself a drought diagnosis or yield estimate.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4">
+                  {vegetation.data.baseline.status === 'not-requested' ? (
+                    <Loading label="Retrieving matched historical composites" />
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <Metric
+                          label="Seasonal NDVI anomaly"
+                          value={vegetation.data.baseline.anomaly === null ? '—' : fmt(vegetation.data.baseline.anomaly, 3)}
+                          unit="NDVI"
+                        />
+                        <Metric
+                          label="Vegetation Condition Index"
+                          value={vegetation.data.baseline.vci === null ? '—' : fmt(vegetation.data.baseline.vci, 1)}
+                          unit="%"
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] leading-relaxed text-gray-600 dark:text-gray-400">
+                        {vegetation.data.baseline.reason}
+                        {' '}Baseline samples passing quality: {vegetation.data.baseline.sampleCount}/{vegetation.data.baseline.candidateCount}.
+                        {vegetation.data.baseline.currentDate ? ` Indicator date: ${vegetation.data.baseline.currentDate}.` : ''}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+              <div className="mt-3">
+                <ProvenanceLabel provenance={vegetation.provenance} context={place.name} />
+              </div>
+            </>
+          )}
+        </Panel>
+
+        <Panel
+          title="Satellite palette samples (NASA GIBS)"
+          hint="Imagery-derived samples are color-map band midpoints, not analysis-ready numerical observations."
           right={(ndvi.refreshing || imerg.refreshing) && <Refreshing />}
         >
           <div className="space-y-4">
