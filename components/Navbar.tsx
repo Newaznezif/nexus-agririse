@@ -13,19 +13,21 @@ export const Navbar = () => {
   const { user, loading, logout } = useAuth();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [previousPathname, setPreviousPathname] = useState(pathname);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme') as 'light' | 'dark' | null;
     if (savedTheme) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the saved theme once after mount.
       setTheme(savedTheme);
       document.documentElement.classList.toggle('dark', savedTheme === 'dark');
     }
   }, []);
 
-  // Close mobile menu on route change
-  useEffect(() => {
+  if (previousPathname !== pathname) {
+    setPreviousPathname(pathname);
     setMobileOpen(false);
-  }, [pathname]);
+  }
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';

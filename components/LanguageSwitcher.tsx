@@ -17,6 +17,27 @@ const languages = [
   { code: "sw", name: "Swahili", label: "SW" },
 ];
 
+function getCookie(name: string): string | null {
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) return parts.pop()?.split(";").shift() || null;
+  return null;
+}
+
+function setGoogleTranslateCookie(langCode: string): void {
+  const domain = window.location.hostname;
+  document.cookie = `googtrans=/en/${langCode}; path=/`;
+  document.cookie = `googtrans=/en/${langCode}; path=/; domain=.${domain}`;
+}
+
+function updateGoogleTranslateCombo(langCode: string): void {
+  const googleCombo = document.querySelector(".goog-te-combo") as HTMLSelectElement | null;
+  if (googleCombo) {
+    googleCombo.value = langCode;
+    googleCombo.dispatchEvent(new Event("change"));
+  }
+}
+
 export const LanguageSwitcher = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [currentLang, setCurrentLang] = useState("en");
@@ -46,45 +67,22 @@ export const LanguageSwitcher = () => {
     }
 
     // Load initial language from cookie or localStorage
-    const getCookie = (name: string) => {
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) return parts.pop()?.split(";").shift();
-      return null;
-    };
-
     const savedLangCookie = getCookie("googtrans");
     if (savedLangCookie) {
       const lang = savedLangCookie.split("/").pop();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize language once from the Google Translate cookie.
       if (lang) setCurrentLang(lang);
     } else {
       const savedLangLocal = localStorage.getItem("language");
       if (savedLangLocal) setCurrentLang(savedLangLocal);
     }
-
-    // Aggressively force body top to 0
-    const forceBodyTop = () => {
-      document.body.style.top = "0px";
-      document.body.style.position = "static";
-    };
-
-    const interval = setInterval(forceBodyTop, 100);
-    return () => clearInterval(interval);
   }, []);
 
   // 2. Custom Trigger Function
   const setLanguage = (langCode: string) => {
     // Set persistence via cookie (Standard Google Translate requirement)
-    const domain = window.location.hostname;
-    document.cookie = `googtrans=/en/${langCode}; path=/`;
-    document.cookie = `googtrans=/en/${langCode}; path=/; domain=.${domain}`;
-    
-    // Select language in hidden widget
-    const googleCombo = document.querySelector(".goog-te-combo") as HTMLSelectElement;
-    if (googleCombo) {
-      googleCombo.value = langCode;
-      googleCombo.dispatchEvent(new Event("change"));
-    }
+    setGoogleTranslateCookie(langCode);
+    updateGoogleTranslateCombo(langCode);
 
     setCurrentLang(langCode);
     localStorage.setItem("language", langCode);

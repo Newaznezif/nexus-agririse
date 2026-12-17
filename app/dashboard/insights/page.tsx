@@ -27,13 +27,11 @@ export default function InsightsPage() {
 
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [insights, setInsights] = useState<Insight[]>([]);
-  const [fetching, setFetching] = useState(false);
   const [fetched, setFetched] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<string>('');
 
   const fetchData = useCallback(async () => {
     if (!user) return;
-    setFetching(true);
     try {
       if (isDemoMode) {
         setDatasets(demoDatasets);
@@ -51,7 +49,6 @@ export default function InsightsPage() {
         }
       }
     } finally {
-      setFetching(false);
       setFetched(true);
     }
   }, [user, isDemoMode]);
@@ -60,6 +57,7 @@ export default function InsightsPage() {
     if (!loading && !user) {
       router.push('/login');
     } else if (user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetch insights once when the authenticated user is available.
       fetchData();
     }
   }, [user, loading, router, fetchData]);
@@ -76,7 +74,7 @@ export default function InsightsPage() {
   const currentInsight = countryInsights[0];
   const currentDataset = filteredDatasets.find(ds => ds.id === currentInsight?.dataset_id);
 
-  if (loading || fetching || (user && !fetched)) {
+  if (loading || (user && !fetched)) {
     return (
       <div className="flex h-[calc(100vh-12rem)] items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -87,9 +85,6 @@ export default function InsightsPage() {
     );
   }
 
-  // A visitor with no session used to be held on the spinner above forever: `fetching` started true
-  // and `fetchData()` returns early without a user, so nothing ever cleared it. The redirect is
-  // unchanged — this block is what renders while it is in flight, and if it never lands.
   if (!user) {
     const configured = isSupabaseConfigured();
     return (

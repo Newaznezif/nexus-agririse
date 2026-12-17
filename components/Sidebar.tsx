@@ -15,6 +15,7 @@ export const Sidebar = () => {
   const { user, logout } = useAuth();
   
   const [isOpen, setIsOpen] = useState(false);
+  const [previousPathname, setPreviousPathname] = useState(pathname);
   
   // RESIZABLE LOGIC
   const [width, setWidth] = useState(320); // Enlarged default
@@ -49,10 +50,10 @@ export const Sidebar = () => {
     };
   }, [resize, stopResizing]);
 
-  // Close sidebar on route change on mobile
-  useEffect(() => {
+  if (previousPathname !== pathname) {
+    setPreviousPathname(pathname);
     setIsOpen(false);
-  }, [pathname]);
+  }
 
   const menuItems = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, category: 'Main' },

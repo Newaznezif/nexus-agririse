@@ -32,12 +32,10 @@ export default function ComparisonPage() {
   const [countryDataList, setCountryDataList] = useState<CountryData[]>([]);
   const [comparisonRows, setComparisonRows] = useState<ComparisonRow[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityGap[]>([]);
-  const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user) return;
-    setFetching(true);
     setError(null);
     try {
       let ds: Dataset[] = [];
@@ -68,7 +66,7 @@ export default function ComparisonPage() {
     } catch (err: any) {
       setError("Failed to load regional intelligence data.");
     } finally {
-      setFetching(false);
+      // Loading state is handled by the route-level placeholders.
     }
   }, [user, isDemoMode]);
 
@@ -76,11 +74,12 @@ export default function ComparisonPage() {
     if (!loading && !user) {
       router.push("/login");
     } else if (user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetch dashboard data once when the authenticated user is available.
       fetchData();
     }
   }, [user, loading, router, fetchData]);
 
-  if (loading || fetching) {
+  if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-10 bg-gray-200 dark:bg-zinc-800 rounded w-1/3"></div>

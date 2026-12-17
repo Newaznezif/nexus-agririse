@@ -42,7 +42,7 @@ const services = [
     desc: "The Comparison Intelligence module aggregates datasets from multiple countries into a unified regional analysis — surfacing arbitrage windows, export corridors, and import substitution opportunities.",
     bullets: [
       "Side-by-side country comparisons",
-      "Opportunity gap analysis across 14+ African markets",
+      "Opportunity gap analysis across Ethiopia, Rwanda and Central African Republic",
       "Dataset coverage scoring per region",
       "Exportable comparison reports",
     ],
@@ -252,7 +252,7 @@ export default function ServicesPage() {
                 </span>
               </h2>
               <p className="text-lg text-gray-500 dark:text-gray-400 leading-relaxed mb-8">
-                Not ready to upload real data? Enable Demo Mode in the dashboard with a single toggle. You'll instantly get access to pre-loaded, investor-grade African agribusiness intelligence data — no API keys, no sign-in, no uploads required.
+                Not ready to upload real data? Enable Demo Mode in the dashboard with a single toggle. You&apos;ll instantly get access to pre-loaded, investor-grade African agribusiness intelligence data — no API keys, no sign-in, no uploads required.
               </p>
               <div className="space-y-3 mb-8">
                 {[

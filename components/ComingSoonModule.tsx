@@ -34,9 +34,9 @@ export const ComingSoonModule = ({ title, icon: Icon, description }: ComingSoonP
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
           {[
-            { label: 'Data Sync', val: 'Initializing', icon: Database, color: 'text-blue-500' },
-            { label: 'AI Core', val: 'Ready', icon: Zap, color: 'text-amber-500' },
-            { label: 'Security', val: 'Encrypted', icon: ShieldCheck, color: 'text-emerald-500' }
+            { label: 'Status', val: 'In development', icon: Database, color: 'text-blue-500' },
+            { label: 'Availability', val: 'Coming soon', icon: Zap, color: 'text-amber-500' },
+            { label: 'Live data', val: 'Not yet connected', icon: ShieldCheck, color: 'text-emerald-500' }
           ].map((stat, i) => (
             <div key={i} className="p-4 bg-gray-50 dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800">
               <stat.icon size={18} className={`${stat.color} mx-auto mb-2`} />

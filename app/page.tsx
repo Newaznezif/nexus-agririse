@@ -80,17 +80,17 @@ export default function Home() {
 
   const steps = [
     { num: "01", title: "Create an Account", desc: "Sign up in under 60 seconds to join the Nexus network. No technical skills or credit card required.", icon: <User size={20} /> },
-    { num: "02", title: "Connect to Markets", desc: "The system autonomously monitors regional portals and agribusiness sources 24/7. No manual entry needed.", icon: <Radar size={20} /> },
+    { num: "02", title: "Connect to Markets", desc: "The system refreshes from public sources on a regular schedule, with low manual entry.", icon: <Radar size={20} /> },
     { num: "03", title: "Automatic Data Sync", desc: "Raw data from across borders is instantly normalized, converting currencies and units into a single Unified View.", icon: <Database size={20} /> },
     { num: "04", title: "Generate AI Insights", desc: "Our specialized AI analyzes the synchronized data to identify \"Arbitrage Alerts\" and risk levels in moments.", icon: <BrainCircuit size={20} /> },
     { num: "05", title: "Drive Regional Growth", desc: "Access visual reports designed for immediate action. Discover where to sell and when to harvest with one tap.", icon: <TrendingUp size={20} /> },
   ];
 
   const stats = [
-    { value: "14+", label: "African Markets Covered" },
+    { value: "3", label: "Focus Countries" },
+    { value: "7", label: "Open Data Sources" },
     { value: "4", label: "AI Insight Categories" },
-    { value: "< 30s", label: "Average Analysis Time" },
-    { value: "100%", label: "Data Privacy Guaranteed" },
+    { value: "3", label: "Risk Levels per Insight" },
   ];
 
   const sampleInsights = [
@@ -417,8 +417,8 @@ export default function Home() {
 
               <div className="space-y-4">
                 {[
-                  "Autonomous Intelligence: Monitors markets and climate 24/7 without user input.",
-                  "Zero Manual Entry: Fully automated to save time and work easily in rural areas.",
+                  "Autonomous Intelligence: Refreshes from public sources on a regular schedule.",
+                  "Low Manual Entry: Designed to reduce routine data work in rural areas.",
                   "Live Trade Alerts: Finds cross-border price gaps and trade opportunities instantly.",
                   "Multilingual Support: Processes data from different countries in local languages.",
                 ].map((point) => (
@@ -441,7 +441,7 @@ export default function Home() {
                 { icon: <Database size={24} />, title: "Private & Safe Data", desc: "Your agribusiness data is kept strictly separate and secure. Only authorized people in your team can see or access your information.", color: "text-blue-400" },
                 { icon: <BrainCircuit size={24} />, title: "Fast AI Analysis", desc: "Powered by our Advanced Intelligence Engine to give you clear market insights in under 30 seconds. We turn scattered data into smart decisions instantly.", color: "text-emerald-400" },
                 { icon: <ShieldCheck size={24} />, title: "Top-Level Security", desc: "Security is our main priority. We never share your data, and we use strong cloud encryption to keep your insights completely safe.", color: "text-purple-400" },
-                { icon: <Globe size={24} />, title: "Connected Markets", desc: "We link trade routes across Ethiopia, Rwanda, CAR, and beyond. One simple platform built for 14+ African markets and growing.", color: "text-rose-400" },
+                { icon: <Globe size={24} />, title: "Connected Markets", desc: "We link trade routes across Ethiopia, Rwanda and Central African Republic.", color: "text-rose-400" },
               ].map((card, i) => (
                 <motion.div
                   key={card.title}
