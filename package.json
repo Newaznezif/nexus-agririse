@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:vegetation": "node --test tests/vegetationMath.test.mjs tests/vegetationSpatialMath.test.mjs tests/modisReliability.test.mjs tests/vegetationPersistence.test.mjs tests/vegetationCsv.test.mjs tests/vegetationMonitoring.test.mjs",
     "check:data": "node scripts/check-data-routes.mjs",
     "show:data": "node scripts/show-live-sample.mjs",
     "sync:data": "node scripts/run-sync.mjs"
@@ -27,6 +28,7 @@
     "next": "16.2.6",
     "openai": "^6.37.0",
     "papaparse": "^5.5.3",
+    "polygon-clipping": "^0.15.7",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hot-toast": "^2.6.0",

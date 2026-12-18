@@ -88,6 +88,15 @@ export const SOURCES = {
     publicationLagSeconds: 14 * 86400,
     requiresKey: false,
   },
+  nasaModisNdvi: {
+    id: 'nasa-modis-ndvi',
+    name: 'NASA MODIS Terra MOD13Q1.061 via ORNL DAAC',
+    category: 'geospatial',
+    homeUrl: 'https://modis.ornl.gov/data/modis_webservice.html',
+    license: 'Cite MOD13Q1.061 as DOI 10.5067/MODIS/MOD13Q1.061 and the ORNL DAAC REST web service as DOI 10.3334/ORNLDAAC/1600. The TESViS Global Subsets Tool citation page separately lists DOI 10.3334/ORNLDAAC/1379. The API pages do not state separate raw or derivative redistribution terms.',
+    cadence: '16daily',
+    requiresKey: false,
+  },
   geoBoundaries: {
     id: 'geoboundaries-eth',
     name: 'geoBoundaries (ETH administrative boundaries)',
@@ -138,6 +147,7 @@ const MAX_AGE_BY_CADENCE: Record<SourceDescriptor['cadence'], number> = {
   hourly: 6 * 3600,
   daily: 36 * 3600,
   '8daily': 11 * 86400,
+  '16daily': 32 * 86400,
   monthly: 45 * 86400,
   quarterly: 120 * 86400,
   annual: 420 * 86400,

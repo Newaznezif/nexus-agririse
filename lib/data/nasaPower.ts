@@ -243,7 +243,19 @@ export interface RainfallAnomaly {
   /** Days in the window that carried real data, out of the days requested. */
   daysWithData: number;
   daysRequested: number;
-  /** Below 60% coverage the number should not be presented as a season total. */
+  baselineAvailable: boolean;
+  /** Below 60% coverage the number should not be presented as a period total. */
+  sufficientCoverage: boolean;
+}
+
+export interface TemperatureAnomaly {
+  period: string;
+  observedMeanC: number | null;
+  expectedMeanC: number | null;
+  anomalyC: number | null;
+  daysWithData: number;
+  daysRequested: number;
+  baselineAvailable: boolean;
   sufficientCoverage: boolean;
 }
 
@@ -256,33 +268,106 @@ export function computeRainfallAnomaly(
   daily: AgroclimateDailyPoint[],
   normals: MonthlyNormal[],
   periodLabel: string,
+  requestedDays = daily.length,
 ): RainfallAnomaly {
-  const precipNormals = normals.filter((n) => n.parameter === 'PRECTOTCORR');
-  const byMonth = new Map(precipNormals.map((n) => [n.month, n.value]));
+  const byMonth = new Map(
+    normals
+      .filter((normal) => normal.parameter === 'PRECTOTCORR' && typeof normal.value === 'number' && Number.isFinite(normal.value))
+      .map((normal) => [normal.month, normal.value as number]),
+  );
+  const validDays = daily.filter((day) => day.precipitationMm !== null && Number.isFinite(day.precipitationMm));
+  const observedMm = validDays.reduce((sum, day) => sum + day.precipitationMm!, 0);
+  const daysWithData = validDays.length;
+  const daysByMonth = new Map<string, number>();
+  for (const day of validDays) {
+    const month = day.date.slice(5, 7);
+    daysByMonth.set(month, (daysByMonth.get(month) ?? 0) + 1);
+  }
 
-  const observedMm = daily.reduce((sum, d) => sum + (d.precipitationMm ?? 0), 0);
-  const daysWithData = daily.filter((d) => d.precipitationMm !== null).length;
-
-  // Expected = normal mm/day summed over the days of each month actually covered.
+  // Compare only days with observations, so missing values do not lower the expected total.
   let expectedMm = 0;
-  const daysInMonthSeen = new Map<string, number>();
-  for (const d of daily) {
-    const key = d.date.slice(0, 7);
-    daysInMonthSeen.set(key, (daysInMonthSeen.get(key) ?? 0) + 1);
-  }
-  for (const [yearMonth, days] of daysInMonthSeen) {
-    const normal = byMonth.get(yearMonth.slice(5, 7));
-    if (typeof normal === 'number') expectedMm += normal * days;
+  let baselineAvailable = daysByMonth.size > 0;
+  for (const [month, days] of daysByMonth) {
+    const normal = byMonth.get(month);
+    if (normal === undefined) {
+      baselineAvailable = false;
+    } else {
+      expectedMm += normal * days;
+    }
   }
 
-  const anomalyPct = expectedMm > 0 ? ((observedMm - expectedMm) / expectedMm) * 100 : null;
+  const totalRequested = Math.max(0, requestedDays);
+  const sufficientCoverage = totalRequested > 0 && daysWithData / totalRequested >= 0.6;
+  const anomalyPct =
+    baselineAvailable && sufficientCoverage && expectedMm > 0
+      ? ((observedMm - expectedMm) / expectedMm) * 100
+      : null;
   return {
     period: periodLabel,
     observedMm: Math.round(observedMm * 10) / 10,
     expectedMm: Math.round(expectedMm * 10) / 10,
     anomalyPct: anomalyPct === null ? null : Math.round(anomalyPct * 10) / 10,
     daysWithData,
-    daysRequested: daily.length,
-    sufficientCoverage: daily.length > 0 && daysWithData / daily.length >= 0.6,
+    daysRequested: totalRequested,
+    baselineAvailable,
+    sufficientCoverage: sufficientCoverage && baselineAvailable,
+  };
+}
+
+/** Temperature difference from the matching monthly POWER T2M normal, in °C. */
+export function computeTemperatureAnomaly(
+  daily: AgroclimateDailyPoint[],
+  normals: MonthlyNormal[],
+  periodLabel: string,
+  requestedDays = daily.length,
+): TemperatureAnomaly {
+  const byMonth = new Map(
+    normals
+      .filter((normal) => normal.parameter === 'T2M' && typeof normal.value === 'number' && Number.isFinite(normal.value))
+      .map((normal) => [normal.month, normal.value as number]),
+  );
+  const validDays = daily.filter(
+    (day) =>
+      day.temperatureMaxC !== null &&
+      Number.isFinite(day.temperatureMaxC) &&
+      day.temperatureMinC !== null &&
+      Number.isFinite(day.temperatureMinC),
+  );
+  const daysByMonth = new Map<string, number>();
+  const observedMeanSum = validDays.reduce((sum, day) => {
+    const month = day.date.slice(5, 7);
+    daysByMonth.set(month, (daysByMonth.get(month) ?? 0) + 1);
+    return sum + (day.temperatureMaxC! + day.temperatureMinC!) / 2;
+  }, 0);
+  let expectedMeanSum = 0;
+  let baselineAvailable = daysByMonth.size > 0;
+  for (const [month, days] of daysByMonth) {
+    const normal = byMonth.get(month);
+    if (normal === undefined) {
+      baselineAvailable = false;
+    } else {
+      expectedMeanSum += normal * days;
+    }
+  }
+
+  const daysWithData = validDays.length;
+  const daysRequested = Math.max(0, requestedDays);
+  const coverageSufficient = daysRequested > 0 && daysWithData / daysRequested >= 0.6;
+  const expectedMeanC = baselineAvailable && daysWithData > 0 ? expectedMeanSum / daysWithData : null;
+  const observedMeanC = daysWithData > 0 ? observedMeanSum / daysWithData : null;
+  const sufficientCoverage = coverageSufficient && baselineAvailable;
+
+  return {
+    period: periodLabel,
+    observedMeanC: observedMeanC === null ? null : Math.round(observedMeanC * 10) / 10,
+    expectedMeanC: expectedMeanC === null ? null : Math.round(expectedMeanC * 10) / 10,
+    anomalyC:
+      sufficientCoverage && observedMeanC !== null && expectedMeanC !== null
+        ? Math.round((observedMeanC - expectedMeanC) * 10) / 10
+        : null,
+    daysWithData,
+    daysRequested,
+    baselineAvailable,
+    sufficientCoverage,
   };
 }

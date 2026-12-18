@@ -97,7 +97,18 @@ interface AgroPayload {
     anomalyPct: number | null;
     daysWithData: number;
     daysRequested: number;
+    baselineAvailable: boolean;
     sufficientCoverage: boolean;
+    temperature: {
+      period: string;
+      observedMeanC: number | null;
+      expectedMeanC: number | null;
+      anomalyC: number | null;
+      daysWithData: number;
+      daysRequested: number;
+      baselineAvailable: boolean;
+      sufficientCoverage: boolean;
+    };
     valueKind: 'estimated';
   } | null;
 }
@@ -114,13 +125,77 @@ interface SamplePayload {
   withinEthiopia: boolean;
 }
 
+interface ClimateIndicesPayload {
+  observedThrough: string;
+  baselinePeriod: string;
+  scales: ClimateIndexScalePayload[];
+  spei: ClimateIndexScalePayload[];
+  withinEthiopia: boolean;
+}
+
+interface ClimateIndexScalePayload {
+  scaleMonths: number;
+  value: number | null;
+  status: 'available' | 'current-period-incomplete' | 'baseline-incomplete' | 'distribution-unavailable';
+  baselineSamples: number;
+  coverageDays: number;
+  expectedDays: number;
+}
+
+interface VegetationObservationPayload {
+  date: string;
+  ndviRaw: number | null;
+  ndviScaled: number | null;
+  ndvi: number | null;
+  pixelReliability: number | null;
+  viQuality: number | null;
+  quality: string;
+  qualityAccepted: boolean;
+  qualityReason: string;
+}
+
+interface VegetationPayload {
+  product: string;
+  nominalResolutionMeters: number;
+  pixelSizeMeters: number | null;
+  historyStartDate: string | null;
+  latestAvailableDate: string | null;
+  availableObservationCount: number;
+  observations: VegetationObservationPayload[];
+  monthlyAggregates: { month: string; meanNdvi: number | null; acceptedObservations: number; rejectedObservations: number }[];
+  historyFailures: { date: string; code: string; message: string }[];
+  qualitySummary: { accepted: number; screenedMarginal: number; marginal: number; cloud: number; snow: number; invalidOrMissing: number };
+  baseline: {
+    period: string;
+    minimumSamples: number;
+    status: string;
+    currentDate: string | null;
+    anomaly: number | null;
+    vci: number | null;
+    sampleCount: number;
+    candidateCount: number;
+    missingYears: number[];
+    failedYears: number[];
+    referenceDates: { year: number; date: string; offsetDays: number }[];
+    observations: VegetationObservationPayload[];
+    reason: string;
+  };
+  freshness: { daysSinceObservation: number | null; staleAfterDays: number; stale: boolean };
+}
+
 export const ClimateMonitor = () => {
   const [place, setPlace] = useState<SelectedPlace>(ADDIS);
+  const [baselineForLocation, setBaselineForLocation] = useState<string | null>(null);
   const base = locationParams(place);
 
   const weather = useLiveData<WeatherPayload>(`/api/data/weather?${base}&days=7&pastDays=7`);
   const agro = useLiveData<AgroPayload>(`/api/data/agroclimate?${base}&days=45`);
+  const climateIndices = useLiveData<ClimateIndicesPayload>(`/api/data/climate-indices?${base}`);
   const coords = coordinateParams(place);
+  const includeVegetationBaseline = baselineForLocation === coords;
+  const vegetation = useLiveData<VegetationPayload>(
+    `/api/data/vegetation?${coords}&baseline=${includeVegetationBaseline ? '1' : '0'}`,
+  );
   const ndvi = useLiveData<SamplePayload>(`/api/data/geospatial?view=sample&layer=VIIRS_SNPP_NDVI_8Day&${coords}`);
   const imerg = useLiveData<SamplePayload>(`/api/data/geospatial?view=sample&layer=IMERG_Precipitation_Rate&${coords}`);
 
@@ -139,6 +214,10 @@ export const ClimateMonitor = () => {
         'Min °C': d.temperatureMinC,
       })),
     [daily],
+  );
+  const vegetationRows = useMemo(
+    () => (vegetation.data?.observations ?? []).map((row) => ({ date: row.date, ndvi: row.ndvi })),
+    [vegetation.data],
   );
 
   const agroDays = agro.data?.daily ?? [];
@@ -332,16 +411,51 @@ export const ClimateMonitor = () => {
                     {fmt(anomaly.observedMm, 1)} mm fell against {fmt(anomaly.expectedMm, 1)} mm of climatology for {anomaly.period}:{' '}
                     <strong>
                       {anomaly.anomalyPct === null
-                        ? 'not computable from the data returned'
+                        ? anomaly.daysWithData === 0
+                          ? 'not computable because no valid rainfall values were returned'
+                          : !anomaly.baselineAvailable
+                            ? 'not computable because a monthly normal is missing'
+                            : anomaly.expectedMm <= 0
+                              ? 'not defined because expected rainfall is zero'
+                              : 'not shown because data coverage is below 60%'
                         : `${anomaly.anomalyPct > 0 ? '+' : ''}${fmt(anomaly.anomalyPct, 0)}%`}
                     </strong>
                     .
                   </p>
                   <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-1.5 leading-relaxed">
-                    Ratio of two published quantities (POWER daily against POWER 30-year normals for the same cell). Coverage{' '}
+                    Compared valid observed days with the POWER monthly normal for the same grid cell. Coverage{' '}
                     {anomaly.daysWithData}/{anomaly.daysRequested} days
                     {anomaly.sufficientCoverage ? '' : ' — too sparse to present as a season total'}.
                   </p>
+                  {anomaly.temperature && (
+                    <div className="mt-4 border-t border-amber-200/70 dark:border-amber-900/40 pt-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">
+                        Mean temperature anomaly — computed here, not published
+                      </p>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 mt-1.5">
+                        {anomaly.temperature.observedMeanC === null
+                          ? 'No valid daily maximum/minimum pairs were returned.'
+                          : `Observed mean ${fmt(anomaly.temperature.observedMeanC, 1)} °C ${
+                              anomaly.temperature.expectedMeanC === null
+                                ? 'with no complete monthly climatology baseline'
+                                : `versus ${fmt(anomaly.temperature.expectedMeanC, 1)} °C climatology`
+                            }: `}
+                        {anomaly.temperature.observedMeanC !== null && (
+                          <strong>
+                            {anomaly.temperature.anomalyC === null
+                              ? !anomaly.temperature.baselineAvailable
+                                ? 'not computable because a monthly normal is missing'
+                                : 'not shown because data coverage is below 60%'
+                              : `${anomaly.temperature.anomalyC > 0 ? '+' : ''}${fmt(anomaly.temperature.anomalyC, 1)} °C`}
+                          </strong>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-1.5">
+                        Daily mean is the average of POWER daily maximum and minimum temperature; compared with monthly T2M normals. Coverage{' '}
+                        {anomaly.temperature.daysWithData}/{anomaly.temperature.daysRequested} days.
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 agro.data?.normalsUnavailableReason && (
@@ -359,8 +473,119 @@ export const ClimateMonitor = () => {
         </Panel>
 
         <Panel
-          title="Satellite reading for this point"
-          hint="A physical value read out of the published tile for this exact coordinate, decoded with the publisher’s own colour map."
+          title="Vegetation history (MOD13Q1.061)"
+          hint="NASA's numerical MODIS Terra 16-day NDVI product, quality-screened at this coordinate. This is a pixel sample, not a local administrative average."
+          right={vegetation.refreshing && <Refreshing />}
+        >
+          {vegetation.loading && <Loading label="Reading MODIS vegetation observations" />}
+          {!vegetation.loading && vegetation.error && (
+            <SourceUnavailable error={vegetation.error} source="NASA MODIS via ORNL DAAC" />
+          )}
+          {vegetation.data && (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <Metric label="Quality-screened observations" value={`${vegetation.data.qualitySummary.accepted}/${vegetation.data.observations.length}`} />
+                <Metric
+                  label="Marginal passed / rejected"
+                  value={`${vegetation.data.qualitySummary.screenedMarginal} / ${vegetation.data.qualitySummary.marginal}`}
+                />
+                <Metric label="Snow / cloud (excluded)" value={`${vegetation.data.qualitySummary.snow} / ${vegetation.data.qualitySummary.cloud}`} />
+                <Metric label="Pixel footprint" value={fmt(vegetation.data.pixelSizeMeters ?? vegetation.data.nominalResolutionMeters, 0)} unit="m" />
+              </div>
+              {vegetation.data.qualitySummary.accepted >= 3 ? (
+                <div className="h-56 mt-4">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={vegetationRows} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} tick={{ fontSize: 10 }} />
+                      <YAxis domain={[-0.2, 1]} tickFormatter={(value: number) => value.toFixed(1)} tick={{ fontSize: 10 }} />
+                      <Tooltip
+                        labelFormatter={(value) => `Composite date ${value}`}
+                        formatter={(value) => [value === null || value === undefined ? 'No good-quality value' : Number(value).toFixed(3), 'NDVI']}
+                      />
+                      <Line type="monotone" dataKey="ndvi" name="Good-quality NDVI" stroke="#059669" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="mt-4 rounded-lg bg-amber-50 dark:bg-amber-950/30 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+                  Only {vegetation.data.qualitySummary.accepted} of the latest {vegetation.data.observations.length} composites meet the documented quality screen. A trend is withheld until at least three trusted observations are available.
+                </p>
+              )}
+              {vegetation.data.historyFailures.length > 0 && (
+                <p className="mt-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                  The source did not return {vegetation.data.historyFailures.length} of the requested dates; those gaps are left blank and are not interpolated.
+                </p>
+              )}
+              <div className="mt-3 space-y-1 text-[11px] text-gray-600 dark:text-gray-400">
+                <p>
+                  Showing {vegetation.data.observations.length} of {vegetation.data.availableObservationCount} available composites
+                  {vegetation.data.historyStartDate ? `; archive begins ${vegetation.data.historyStartDate}` : ''}.
+                  {' '}Latest observation: {vegetation.data.latestAvailableDate ?? 'unknown'}
+                  {vegetation.data.freshness.daysSinceObservation !== null
+                    ? ` (${vegetation.data.freshness.daysSinceObservation} days old${vegetation.data.freshness.stale ? ', stale' : ''})`
+                    : ''}.
+                </p>
+                <p>
+                  MOD13Q1 is a 16-day composite at nominal 250 m. The selected pixel measures about {fmt(vegetation.data.pixelSizeMeters ?? vegetation.data.nominalResolutionMeters, 0)} m here.
+                  {' '}                  Rank 0 and rank 1 pixels passing detailed VI-quality checks are plotted; rejected values remain in the response with their raw scale and QA fields.
+                </p>
+                <p>
+                  {includeVegetationBaseline
+                    ? `Seasonal anomaly and VCI use a matched ${vegetation.data.baseline.period} baseline; at least ${vegetation.data.baseline.minimumSamples} valid same-season observations are required.`
+                    : `No anomaly or VCI is reported yet: the default view returns only the latest 10 dates. Load the matched ${vegetation.data.baseline.period} seasonal baseline to request one composite per reference year.`}
+                </p>
+              </div>
+              {!includeVegetationBaseline ? (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setBaselineForLocation(coords)}
+                    className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  >
+                    Load {vegetation.data.baseline.period} seasonal baseline
+                  </button>
+                  <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+                    Loads up to 20 historical pixel samples. An NDVI anomaly is a greenness deviation, not by itself a drought diagnosis or yield estimate.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4">
+                  {vegetation.data.baseline.status === 'not-requested' ? (
+                    <Loading label="Retrieving matched historical composites" />
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <Metric
+                          label="Seasonal NDVI anomaly"
+                          value={vegetation.data.baseline.anomaly === null ? '—' : fmt(vegetation.data.baseline.anomaly, 3)}
+                          unit="NDVI"
+                        />
+                        <Metric
+                          label="Vegetation Condition Index"
+                          value={vegetation.data.baseline.vci === null ? '—' : fmt(vegetation.data.baseline.vci, 1)}
+                          unit="%"
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] leading-relaxed text-gray-600 dark:text-gray-400">
+                        {vegetation.data.baseline.reason}
+                        {' '}Baseline samples passing quality: {vegetation.data.baseline.sampleCount}/{vegetation.data.baseline.candidateCount}.
+                        {vegetation.data.baseline.currentDate ? ` Indicator date: ${vegetation.data.baseline.currentDate}.` : ''}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+              <div className="mt-3">
+                <ProvenanceLabel provenance={vegetation.provenance} context={place.name} />
+              </div>
+            </>
+          )}
+        </Panel>
+
+        <Panel
+          title="Satellite palette samples (NASA GIBS)"
+          hint="Imagery-derived samples are color-map band midpoints, not analysis-ready numerical observations."
           right={(ndvi.refreshing || imerg.refreshing) && <Refreshing />}
         >
           <div className="space-y-4">
@@ -371,6 +596,84 @@ export const ClimateMonitor = () => {
             The sampled footprint is one tile pixel — hundreds of metres across — not the farmer’s plot. Neither product measures yield or soil conditions; the
             band wording above is the publisher’s own.
           </p>
+        </Panel>
+
+        <Panel
+          title="Standardized Climate Indices"
+          hint="SPI standardizes precipitation; ET0-based SPEI standardizes precipitation minus FAO-56 reference evapotranspiration. Both use the 1991–2020 baseline and Open-Meteo ERA5-Land reanalysis."
+          right={climateIndices.refreshing && <Refreshing />}
+        >
+          {climateIndices.loading && <Loading label="Comparing monthly rainfall with the 30-year baseline" />}
+          {!climateIndices.loading && climateIndices.error && (
+            <SourceUnavailable error={climateIndices.error} source="Open-Meteo ERA5-Land" />
+          )}
+          {climateIndices.data && (
+            <>
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">
+                Standardized Precipitation Index
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {climateIndices.data.scales.map((scale) => (
+                  <Metric
+                    key={scale.scaleMonths}
+                    label={`SPI-${scale.scaleMonths}`}
+                    value={scale.status === 'available' ? fmt(scale.value, 2) : '—'}
+                    unit="σ"
+                  />
+                ))}
+              </div>
+              <div className="mt-4 border-t border-gray-100 dark:border-zinc-800 pt-4">
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">
+                  ET0-based Standardized Precipitation-Evapotranspiration Index
+                </p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {climateIndices.data.spei.map((scale) => (
+                    <Metric
+                      key={scale.scaleMonths}
+                      label={`SPEI-${scale.scaleMonths}`}
+                      value={scale.status === 'available' ? fmt(scale.value, 2) : '—'}
+                      unit="σ"
+                    />
+                  ))}
+                </div>
+              </div>
+              <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-3 leading-relaxed">
+                Latest complete month: {climateIndices.data.observedThrough}. Baseline: {climateIndices.data.baselinePeriod}.
+                {' '}Each rolling month requires at least 90% daily coverage (paired rain and ET0 for SPEI); each baseline fit requires 30 monthly samples.
+                {' '}SPEI uses unbiased-PWM three-parameter generalized logistic fitting by ending calendar month. ET0 is reference evapotranspiration, not actual crop water use.
+                {' '}These are standardized indices, not probabilities; extreme tail values should be interpreted cautiously.
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
+                {climateIndices.data.scales.map((scale) => (
+                  <p key={`status-${scale.scaleMonths}`} className="text-[10px] text-gray-500 dark:text-gray-400">
+                    SPI-{scale.scaleMonths}: {scale.status === 'available'
+                      ? `${scale.baselineSamples}/30 baseline samples`
+                      : scale.status === 'current-period-incomplete'
+                        ? `incomplete current rainfall data (${scale.coverageDays}/${scale.expectedDays} days)`
+                        : scale.status === 'baseline-incomplete'
+                          ? `incomplete baseline (${scale.baselineSamples}/30 samples)`
+                          : 'precipitation distribution could not be fitted'}
+                  </p>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                {climateIndices.data.spei.map((scale) => (
+                  <p key={`spei-status-${scale.scaleMonths}`} className="text-[10px] text-gray-500 dark:text-gray-400">
+                    SPEI-{scale.scaleMonths}: {scale.status === 'available'
+                        ? `${scale.baselineSamples}/30 baseline samples`
+                        : scale.status === 'current-period-incomplete'
+                          ? `incomplete paired rain/ET0 data (${scale.coverageDays}/${scale.expectedDays} days)`
+                          : scale.status === 'baseline-incomplete'
+                            ? `incomplete baseline (${scale.baselineSamples}/30 samples)`
+                            : 'log-logistic distribution could not be fitted'}
+                  </p>
+                ))}
+              </div>
+              <div className="mt-3">
+                <ProvenanceLabel provenance={climateIndices.provenance} context={place.name} />
+              </div>
+            </>
+          )}
         </Panel>
       </div>
 

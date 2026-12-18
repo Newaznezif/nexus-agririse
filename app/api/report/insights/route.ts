@@ -8,6 +8,8 @@ import { parseReportQuery } from '@/lib/report/request';
 import type { ReportRequest } from '@/lib/report/types';
 import { verifyCaller } from '@/lib/serverSupabase';
 
+export const maxDuration = 60;
+
 /**
  * POST /api/report/insights
  *

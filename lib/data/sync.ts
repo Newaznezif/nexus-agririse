@@ -10,6 +10,7 @@ import { SOURCES } from './sources';
 import { getObservationWindow } from './wfpMarketPrices';
 import { getBenchmarkIndicators, getUnofficialRateSeries } from './worldBank';
 import type { LocationRef, Provenance } from './types';
+import { syncModisVegetationAreas, syncModisVegetationBaselines } from './vegetationSync';
 
 /**
  * The scheduled sync: publisher → connector → normalized rows → Supabase.
@@ -67,6 +68,14 @@ export interface TaskReport {
   rowsRejected: number;
   observedAt: string | null;
   error: { code: string; message: string } | null;
+  metrics?: {
+    areaName?: string;
+    observationsRetrieved?: number;
+    validObservationCount?: number;
+    validAreaCoveragePercent?: number | null;
+    providerResponseMs?: Record<string, number[]>;
+    unsupportedAreas?: string[];
+  };
 }
 
 export interface SyncReport {
@@ -842,9 +851,20 @@ async function probeTable(table: string): Promise<{ ok: true } | { ok: false; re
  */
 export const GATED_SYNC_TASKS: { key: SyncTaskKey; run: () => Promise<TaskReport>; table: string }[] = [
   { key: 'geo-vectors', run: syncGeoVectorRegistry, table: 'geo_vector_layers' },
+  { key: 'modis-vegetation', run: syncModisVegetationAreas, table: 'modis_area_observations' },
+  { key: 'modis-vegetation-baseline', run: syncModisVegetationBaselines, table: 'modis_area_baselines' },
 ];
 
-export const SYNC_TASK_KEYS = ['locations', 'market-prices', 'climate', 'exchange', 'satellite', 'geo-vectors'] as const;
+export const SYNC_TASK_KEYS = [
+  'locations',
+  'market-prices',
+  'climate',
+  'exchange',
+  'satellite',
+  'geo-vectors',
+  'modis-vegetation',
+  'modis-vegetation-baseline',
+] as const;
 export type SyncTaskKey = (typeof SYNC_TASK_KEYS)[number];
 
 const TASKS: { key: SyncTaskKey; run: () => Promise<TaskReport> }[] = [
@@ -883,8 +903,22 @@ export async function runSync(selected?: SyncTaskKey[]): Promise<SyncReport> {
     p_holder: holder,
     p_ttl: `${LEASE_TTL_MINUTES} minutes`,
   });
-  if (claim.error || claim.data !== true) {
-    const message = claim.error ? truncate(claim.error.message) : 'Another sync run holds the lease';
+  if (claim.error) {
+    const message = 'Could not acquire the sync lease; no publisher requests were started.';
+    return report(holder, startedAt, null, message, [
+      {
+        task: 'all',
+        sourceIds: [],
+        status: 'failed',
+        rowsWritten: 0,
+        rowsRejected: 0,
+        observedAt: null,
+        error: { code: 'sync_lease_unavailable', message },
+      },
+    ]);
+  }
+  if (claim.data !== true) {
+    const message = 'Another sync run holds the lease';
     return report(holder, startedAt, null, `skipped_overlap: ${message}`, [
       {
         task: 'all',
@@ -963,7 +997,18 @@ export async function runSync(selected?: SyncTaskKey[]): Promise<SyncReport> {
         source_url: SOURCES.wfpPrices.homeUrl,
         error_code: firstErrorCode(results),
         error_message: firstErrorMessage(results),
-        detail: { tasks: results.map((r) => ({ task: r.task, status: r.status, written: r.rowsWritten, rejected: r.rowsRejected, error: r.error?.code ?? null })), deferred },
+        detail: {
+          tasks: results.map((r) => ({
+            task: r.task,
+            status: r.status,
+            written: r.rowsWritten,
+            rejected: r.rowsRejected,
+            error: r.error?.code ?? null,
+            errorMessage: r.error?.message ?? null,
+            ...(r.metrics ? { metrics: r.metrics } : {}),
+          })),
+          deferred,
+        },
         record_replaced_at: finishedAt.toISOString(),
       })
       .eq('run_id', runId);
