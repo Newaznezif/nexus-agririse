@@ -170,7 +170,10 @@ running either MODIS task, the repository owner must:
 4. Configure the GitHub Actions repository variable `SYNC_URL` to the canonical production
    HTTPS application URL and the Actions secret `SYNC_SECRET` to the same trigger secret.
    The workflow runner does not need the database service-role key. These scheduled workflows
-   only become active when present on the repository's default branch (`main`); dispatching
+   only become active when present on the repository's default branch (`main`). Configure the
+   protected `modis-production-sync` GitHub Environment with an approval or branch policy;
+   workflow dispatches are restricted to `main` and scheduled runs are environment-gated.
+   Dispatching
    them from an unmerged feature branch is not production verification.
 5. Check `GET /api/data/sync` for credentials and database-table reachability. This is a
    read-only probe, not proof of RLS; inspect the SQL checks separately. Then trigger one

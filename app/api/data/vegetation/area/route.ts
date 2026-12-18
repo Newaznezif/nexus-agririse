@@ -3,7 +3,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { badRequest, booleanParam, fromConnector } from '@/lib/data/api';
 import { getEthiopiaAdm1Boundaries, getEthiopiaAdm1CountryArea } from '@/lib/data/vegetationBoundaries';
 import { ETHIOPIA_ADM1_BOUNDARIES, ETHIOPIA_ADM1_NAMES } from '@/lib/data/vegetationAreas';
-import { getModisAreaVegetation } from '@/lib/data/modisNdvi';
+import { getModisAreaVegetation, type ModisAreaVegetationData } from '@/lib/data/modisNdvi';
+import { getSyncClient, isSyncConfigured } from '@/lib/supabaseAdmin';
+import { parsePersistedAreaBaseline } from '@/lib/data/vegetationMonitoring';
 import {
   getVegetationAreaSubsetPlan,
   isVegetationAreaContainedBy,
@@ -15,6 +17,9 @@ export const maxDuration = 60;
 
 const MAX_PROJECT_BODY_BYTES = 512 * 1024;
 const MAX_LABEL_LENGTH = 120;
+const PROJECT_REQUESTS_PER_WINDOW = 5;
+const PROJECT_WINDOW_MS = 10 * 60 * 1000;
+const projectRequestWindows = new Map<string, number[]>();
 const ADM1_BOUNDARY_SOURCE = `${ETHIOPIA_ADM1_BOUNDARIES.source}; geoBoundaries ${ETHIOPIA_ADM1_BOUNDARIES.boundaryId}`;
 
 type JsonBodyResult =
@@ -75,6 +80,85 @@ function getAdmin1Name(request: NextRequest): string | null {
   return raw?.trim() || null;
 }
 
+function projectRequestAllowed(request: NextRequest): boolean {
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const ip = forwarded || request.headers.get('x-real-ip')?.trim() || 'unknown';
+  const now = Date.now();
+  const recent = (projectRequestWindows.get(ip) ?? []).filter((time) => now - time < PROJECT_WINDOW_MS);
+  if (recent.length >= PROJECT_REQUESTS_PER_WINDOW) {
+    projectRequestWindows.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  projectRequestWindows.set(ip, recent);
+  return true;
+}
+
+async function getPersistedAreaBaseline(
+  boundaryId: string,
+  targetDate: string,
+): Promise<{ ok: true; data: ModisAreaVegetationData['baseline'] } | { ok: false }> {
+  if (!isSyncConfigured().ok) return { ok: false };
+  try {
+    const client = getSyncClient();
+    const result = await client.schema('data').from('modis_area_baselines')
+      .select('target_date,baseline_status,value_kind,baseline_start_year,baseline_end_year,anomaly_ndvi,vci,sample_count,candidate_count,annual_observations,missing_years,failed_years,method,source_name,source_url,source_license,calculated_at')
+      .eq('product_id', 'MOD13Q1')
+      .eq('collection_version', '061')
+      .eq('boundary_scope', 'admin1')
+      .eq('boundary_id', boundaryId)
+      .eq('boundary_revision', ETHIOPIA_ADM1_BOUNDARIES.revision)
+      .eq('processing_version', 'area-aggregation-v1')
+      .eq('baseline_start_year', 2001)
+      .eq('baseline_end_year', 2020)
+      .order('target_date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (result.error || !result.data) return { ok: false };
+    const baseline = parsePersistedAreaBaseline(result.data);
+    if (!baseline || baseline.targetDate !== targetDate) return { ok: false };
+
+    const observations = baseline.annualObservations.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const row = item as Record<string, unknown>;
+      if (
+        typeof row.year !== 'number'
+        || typeof row.date !== 'string'
+        || !['available', 'incomplete-grid-coverage', 'insufficient-valid-pixels', 'insufficient-valid-coverage', 'grid-mismatch', 'unavailable'].includes(String(row.status))
+        || typeof row.meanNdvi !== 'number' && row.meanNdvi !== null
+      ) return [];
+      return [{
+        year: row.year,
+        date: row.date,
+        status: row.status as 'available' | 'incomplete-grid-coverage' | 'insufficient-valid-pixels' | 'insufficient-valid-coverage' | 'grid-mismatch' | 'unavailable',
+        meanNdvi: typeof row.meanNdvi === 'number' ? row.meanNdvi : null,
+        validPixelCount: typeof row.validPixelCount === 'number' ? row.validPixelCount : 0,
+        validCoveragePercent: typeof row.validCoveragePercent === 'number' ? row.validCoveragePercent : 0,
+      }];
+    });
+
+    return {
+      ok: true,
+      data: {
+        period: '2001-2020',
+        minimumSamples: 15,
+        status: baseline.status,
+        targetDate: baseline.targetDate,
+        anomaly: baseline.anomaly,
+        vci: baseline.vci,
+        sampleCount: baseline.sampleCount,
+        candidateCount: baseline.candidateCount,
+        missingYears: baseline.missingYears,
+        failedYears: baseline.failedYears,
+        observations,
+        reason: baseline.method,
+      },
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /** GET /api/data/vegetation/area?region=Addis%20Ababa&baseline=1 */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const region = getAdmin1Name(request);
@@ -93,8 +177,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const boundary = boundaryResult.value.find((item) => item.name === region);
   if (!boundary) return badRequest('The selected region is not present in the pinned geoBoundaries ADM1 file.');
 
-  return fromConnector(
-    await getModisAreaVegetation({
+  const includeBaseline = booleanParam(request.nextUrl, 'baseline');
+  const result = await getModisAreaVegetation({
       label: boundary.name,
       scope: 'admin1',
       boundaryId: boundary.shapeId,
@@ -102,13 +186,40 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       boundarySource: ADM1_BOUNDARY_SOURCE,
       boundaryRevision: ETHIOPIA_ADM1_BOUNDARIES.revision,
       boundaryLicense: ETHIOPIA_ADM1_BOUNDARIES.license,
-    }, booleanParam(request.nextUrl, 'baseline')),
-    6 * 60 * 60,
-  );
+    }, false);
+
+  if (result.ok && includeBaseline) {
+    const persisted = await getPersistedAreaBaseline(boundary.shapeId, result.data.observedDate);
+    result.data.baseline = persisted.ok
+      ? persisted.data
+      : {
+          period: '2001-2020',
+          minimumSamples: 15,
+          status: 'insufficient-samples',
+          targetDate: result.data.observedDate,
+          anomaly: null,
+          vci: null,
+          sampleCount: 0,
+          candidateCount: 0,
+          missingYears: [],
+          failedYears: [],
+          observations: [],
+          reason: 'A persisted baseline is not yet available for this observation date. Live baseline retrieval is disabled to protect the production execution limit.',
+        };
+  }
+
+  return fromConnector(result, 6 * 60 * 60);
 }
 
 /** POST /api/data/vegetation/area?baseline=1 — aggregate a user-supplied project polygon. */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (!projectRequestAllowed(request)) {
+    return NextResponse.json(
+      { ok: false, error: { code: 'rate_limited', message: 'Too many project-area analyses were submitted. Retry after 10 minutes.' }, provenance: null },
+      { status: 429, headers: { 'retry-after': '600', 'cache-control': 'no-store' } },
+    );
+  }
+
   const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'application/json') return requestError('Send the project boundary as application/json.', 415);
 
@@ -145,7 +256,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     boundarySource: 'User-provided project GeoJSON',
     boundaryRevision: null,
     boundaryLicense: 'User-supplied; source and reuse rights have not been independently verified.',
-  }, booleanParam(request.nextUrl, 'baseline'));
+  }, false);
+  if (result.ok && booleanParam(request.nextUrl, 'baseline')) {
+    result.data.baseline = {
+      period: '2001-2020',
+      minimumSamples: 15,
+      status: 'insufficient-samples',
+      targetDate: result.data.observedDate,
+      anomaly: null,
+      vci: null,
+      sampleCount: 0,
+      candidateCount: 0,
+      missingYears: [],
+      failedYears: [],
+      observations: [],
+      reason: 'Historical baselines are not precomputed for user-supplied project boundaries. Live baseline retrieval is disabled to protect the production execution limit.',
+    };
+  }
   const response = fromConnector(result, 0);
   response.headers.set('cache-control', 'no-store');
   return response;

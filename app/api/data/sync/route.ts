@@ -59,6 +59,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     return unauthorized('A valid bearer token is required to run the data sync.');
   }
 
+  const declaredLength = request.headers.get('content-length');
+  if (declaredLength !== null) {
+    if (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 64 * 1024) {
+      return errorResponse({ code: 'bad_input', message: 'Sync request bodies must be valid JSON no larger than 64 KB.' });
+    }
+  }
+
   let selected: SyncTaskKey[] | undefined;
   try {
     const body = (await request.json().catch(() => ({}))) as { tasks?: unknown };

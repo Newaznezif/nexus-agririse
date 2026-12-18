@@ -13,6 +13,7 @@ require.extensions['.ts'] = (loaded, filename) => {
   loaded._compile(compiled.outputText, filename);
 };
 const { persistModisAreaAnalysis } = require(fileURLToPath(new URL('../lib/data/vegetationPersistence.ts', import.meta.url)));
+const { parsePersistedAreaBaseline } = require(fileURLToPath(new URL('../lib/data/vegetationMonitoring.ts', import.meta.url)));
 
 test('MODIS persistence uses stable upsert keys and keeps source metadata separate from aggregates', async () => {
   const calls = [];
@@ -92,4 +93,31 @@ test('MODIS persistence uses stable upsert keys and keeps source metadata separa
   assert.equal(firstCalls[1].rows[0].mean_ndvi, 0.4);
   assert.equal('raw_pixel_values' in firstCalls[1].rows[0], false);
   assert.equal(firstCalls[2].rows[0].vci, 120);
+});
+
+test('persisted baseline parsing preserves annual observations and gap lists', () => {
+  const baseline = parsePersistedAreaBaseline({
+    target_date: '2026-06-10',
+    baseline_status: 'available-with-gaps',
+    value_kind: 'estimated',
+    baseline_start_year: 2001,
+    baseline_end_year: 2020,
+    anomaly_ndvi: 0.02,
+    vci: 55,
+    sample_count: 15,
+    candidate_count: 20,
+    annual_observations: [{ year: 2001, date: '2001-06-10', status: 'available', meanNdvi: 0.35 }],
+    missing_years: [2002],
+    failed_years: [2003],
+    method: 'Same-season baseline.',
+    source_name: 'NASA MODIS MOD13Q1.061 via ORNL DAAC',
+    source_url: 'https://modis.ornl.gov/',
+    source_license: 'Cite the source.',
+    calculated_at: '2026-06-11T00:00:00.000Z',
+  });
+
+  assert.equal(baseline?.status, 'available-with-gaps');
+  assert.deepEqual(baseline?.missingYears, [2002]);
+  assert.deepEqual(baseline?.failedYears, [2003]);
+  assert.equal(baseline?.annualObservations.length, 1);
 });

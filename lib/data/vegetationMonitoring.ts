@@ -44,6 +44,9 @@ export interface PersistedAreaBaseline {
   vci: number | null;
   sampleCount: number;
   candidateCount: number;
+  annualObservations: unknown[];
+  missingYears: number[];
+  failedYears: number[];
   method: string;
   sourceName: string;
   sourceUrl: string;
@@ -175,6 +178,21 @@ export function parsePersistedAreaBaseline(value: unknown): PersistedAreaBaselin
   const vci = nullableFinite(row.vci);
   const sampleCount = integer(row.sample_count);
   const candidateCount = integer(row.candidate_count);
+  const annualObservations = Array.isArray(row.annual_observations)
+    ? row.annual_observations
+    : null;
+  const missingYears = Array.isArray(row.missing_years)
+    ? row.missing_years.flatMap((year) => {
+      const parsed = finite(year);
+      return parsed !== null && Number.isInteger(parsed) ? [parsed] : [];
+    })
+    : null;
+  const failedYears = Array.isArray(row.failed_years)
+    ? row.failed_years.flatMap((year) => {
+      const parsed = finite(year);
+      return parsed !== null && Number.isInteger(parsed) ? [parsed] : [];
+    })
+    : null;
   const method = text(row.method);
   const sourceName = text(row.source_name);
   const sourceUrl = httpsUrl(row.source_url);
@@ -187,6 +205,7 @@ export function parsePersistedAreaBaseline(value: unknown): PersistedAreaBaselin
     || startYear === null || endYear === null || startYear > endYear
     || anomaly === undefined || vci === undefined
     || sampleCount === null || candidateCount === null || sampleCount > candidateCount
+    || annualObservations === null || missingYears === null || failedYears === null
     || !method || !sourceName || !sourceUrl || !sourceLicense || !calculatedAt
     || (status === 'available' || status === 'available-with-gaps') && (anomaly === null || sampleCount < 15)
   ) return null;
@@ -201,6 +220,9 @@ export function parsePersistedAreaBaseline(value: unknown): PersistedAreaBaselin
     vci,
     sampleCount,
     candidateCount,
+    annualObservations,
+    missingYears,
+    failedYears,
     method,
     sourceName,
     sourceUrl,

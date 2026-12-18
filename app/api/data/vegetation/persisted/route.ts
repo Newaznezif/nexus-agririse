@@ -54,7 +54,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const [observationResult, baselineResult, catalogResult, runsResult] = await Promise.all([
       filters('modis_area_observations', 'observed_on,aggregate_status,value_kind,mean_ndvi,median_ndvi,intersecting_pixel_count,valid_pixel_count,grid_coverage_percent,valid_coverage_percent,effective_resolution_m,source_name,source_url,source_license,source_methodology,retrieved_at')
         .order('observed_on', { ascending: false }).limit(1).maybeSingle(),
-      filters('modis_area_baselines', 'target_date,baseline_status,value_kind,baseline_start_year,baseline_end_year,anomaly_ndvi,vci,sample_count,candidate_count,method,source_name,source_url,source_license,calculated_at')
+      filters('modis_area_baselines', 'target_date,baseline_status,value_kind,baseline_start_year,baseline_end_year,anomaly_ndvi,vci,sample_count,candidate_count,annual_observations,missing_years,failed_years,method,source_name,source_url,source_license,calculated_at')
         .eq('baseline_start_year', 2001).eq('baseline_end_year', 2020)
         .order('target_date', { ascending: false }).limit(1).maybeSingle(),
       client.schema('data').from('modis_composite_catalog')
