@@ -44,7 +44,7 @@ type SyncBodyResult =
 async function readSyncBody(request: Request): Promise<SyncBodyResult> {
   const declaredLength = request.headers.get('content-length');
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength)) {
+    if (!/^\d+$/.test(declaredLength)) {
       return { ok: false, message: 'Content-Length must be a non-negative integer.' };
     }
     if (Number(declaredLength) > MAX_SYNC_BODY_BYTES) {
