@@ -4,7 +4,7 @@ import { errorResponse } from '@/lib/data/api';
 import { runSync, GATED_SYNC_TASKS, SYNC_TASK_KEYS, type SyncTaskKey } from '@/lib/data/sync';
 import { getSyncClient, isSyncConfigured } from '@/lib/supabaseAdmin';
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /**
  * POST /api/data/sync

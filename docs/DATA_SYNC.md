@@ -179,7 +179,10 @@ running either MODIS task, the repository owner must:
    read-only probe, not proof of RLS; inspect the SQL checks separately. Then trigger one
    manual `modis-vegetation` run and inspect the JSON result and SQL row counts before
    repeating it. Compare primary-key counts before/after the repeat to establish
-   duplicate-prevention behavior. Do the baseline task separately.
+   duplicate-prevention behavior. Do the baseline task separately. The sync route allows 300
+   seconds and the baseline workflow allows 15 minutes; this extended execution window is used
+   for persisted precomputation and cached provider subsets, not as an interactive live-request
+   fallback.
 
 Run these **read-only** checks in the Supabase SQL Editor for the three new tables. Expect all
 three tables to exist with RLS both enabled and forced; `anon`/`authenticated` effective

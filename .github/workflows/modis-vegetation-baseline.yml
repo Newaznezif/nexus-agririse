@@ -17,7 +17,7 @@ jobs:
     if: github.event_name == 'schedule' || github.ref == 'refs/heads/main'
     environment: modis-production-sync
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
