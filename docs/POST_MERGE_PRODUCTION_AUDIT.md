@@ -149,3 +149,56 @@ provider. The production checks above used real responses without fixtures.
 4. Implement audit and security modules only when real event sources and
    access policies are defined. Review remaining lint warnings and npm build
    warnings during routine maintenance.
+
+## PR #9 security and readiness follow-up
+
+### Recommendation — Ready after specified fixes
+
+PR #9 head b401d6d409cfc1196c8d4c15ea24cc90f54fb9e9 targets main at
+4cb0524a72385cb80d7ef95a617eb7d376e96da6. The production alias resolved
+to that main commit, READY, deployment dpl_DckSwjKeNs9zDCKQTY8v94GmHnzW.
+PR #9 is open and unmerged. Its changes are not production-verified.
+
+### Findings and required actions
+
+- High — Account isolation remains unproven. The API verifies tokens using
+  Auth getUser and derives user ID from the returned user. Ownership queries
+  filter both dataset ID and user ID. PR #9 passes the caller token to the
+  database client. Browser clients also access datasets and insights directly.
+  The repository migrations do not establish account-table RLS policies.
+  An operator must inspect production policies, grants, bucket privacy and
+  migration history and test two restricted accounts for cross-user reads,
+  inserts, updates and deletes. Do not enable sensitive uploads until verified.
+  No production database access or authenticated test accounts were available.
+- Medium — Analysis errors included database messages in server logs. This
+  follow-up removes those messages and marks successful analysis responses
+  private, no-store. The service-role client is used by server data routes.
+- Medium — Climate uses four parallel Open-Meteo archive requests, each with
+  a 20-second timeout and bounded retries. The process-local 24-hour cache
+  and CDN can avoid cold fetches but cannot guarantee cross-instance hits.
+  Failed ranges prevent calculation. No persistent stale fallback is provided.
+  Archive freshness is independent of cache age.
+- Medium — Persisted vegetation returned an explicit unconfigured state.
+  The server requires the Supabase URL and service-role key. This response
+  does not prove migration application or table contents. An operator must
+  verify configuration presence, applied MODIS migration, data schema access
+  and actual observations. No sync or database changes were performed.
+
+### Production observations
+
+Read-only GET / returned 200. Addis Ababa climate returned 200 twice with
+Vercel HIT in 304 and 308 ms, observedAt 2026-11-30, retrievedAt
+2026-12-20T12:30:33.034Z, stale true. These are CDN hits, not cold timings.
+The previous audit measured 21,820 and 21,484 ms. Persisted vegetation
+returned 200 in 1,168 ms with state unavailable and reason indicating the
+server-side persistence connection is not configured. Anonymous report
+access returned 401 in 1,233 ms. No production writes were made.
+
+### Verification scope
+
+Forecast and market routes have distinct purposes on PR #9. Missing rainfall
+values are withheld, and risk classifications no longer imply trade potential.
+Local tests and browser fixtures do not establish production account isolation.
+Authenticated upload, AI generation and export remain unverified. Audit and
+security modules remain planned. Verify real provider freshness and cold
+latency before claiming production reliability.

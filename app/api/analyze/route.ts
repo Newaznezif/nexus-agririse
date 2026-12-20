@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   if (hasDatasetId) {
     const { owned, error } = await verifyDatasetOwnership(datasetId as string, userId, caller.dataClient);
     if (error) {
-      console.error(`Dataset ownership check failed for user ${userId}: ${error}`);
+      console.error('Dataset ownership check failed');
       return NextResponse.json(
         { error: 'Unable to verify dataset access', code: 'db_check_failed' },
         { status: 503 }
@@ -75,7 +75,7 @@ export async function POST(req: Request) {
       // A persisted-record failure is reported, not hidden: the insight would
       // otherwise disappear from the dashboard while the UI claims success.
       if (dbError) {
-        console.error(`Insight save failed for user ${userId}: ${dbError}`);
+        console.error('Insight persistence failed');
         return NextResponse.json(
           { error: 'Analysis could not be saved to your account', code: 'db_save_failed' },
           { status: 500 }
@@ -83,10 +83,10 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json(aiInsight, { status: 200 });
+    return NextResponse.json(aiInsight, { status: 200, headers: { 'cache-control': 'private, no-store' } });
 
   } catch (error: any) {
-    console.error(`POST /api/analyze error: ${error?.message ?? 'unknown'}`);
+    console.error('Analysis request failed');
     return NextResponse.json(
       { error: 'AI analysis failed', code: 'analysis_failed' },
       { status: 500 }
