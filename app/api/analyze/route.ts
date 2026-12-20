@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { privateJson } from '@/lib/privateJson';
 import { generateAgribusinessInsight } from '@/services/ai';
 import { saveInsight, verifyDatasetOwnership } from '@/services/database';
 import { verifyCaller } from '@/lib/serverSupabase';
@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   // Identity comes from the access token only. Any `userId` in the body is ignored.
   const caller = await verifyCaller(req);
   if (!caller.ok) {
-    return NextResponse.json({ error: caller.message, code: caller.code }, { status: caller.status });
+    return privateJson({ error: caller.message, code: caller.code }, { status: caller.status });
   }
   const userId = caller.userId;
 
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json(
+    return privateJson(
       { error: 'Invalid request payload', code: 'invalid_payload' },
       { status: 400 }
     );
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   const { dataset, datasetId } = (body ?? {}) as { dataset?: unknown; datasetId?: unknown };
 
   if (!Array.isArray(dataset) || dataset.length === 0) {
-    return NextResponse.json(
+    return privateJson(
       { error: 'Dataset is required' },
       { status: 400 }
     );
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const hasDatasetId = datasetId !== undefined && datasetId !== null;
 
   if (hasDatasetId && (typeof datasetId !== 'string' || datasetId.length === 0 || datasetId.length > MAX_DATASET_ID_LENGTH)) {
-    return NextResponse.json(
+    return privateJson(
       { error: 'Invalid dataset reference', code: 'invalid_payload' },
       { status: 400 }
     );
@@ -47,13 +47,13 @@ export async function POST(req: Request) {
     const { owned, error } = await verifyDatasetOwnership(datasetId as string, userId, caller.dataClient);
     if (error) {
       console.error('Dataset ownership check failed');
-      return NextResponse.json(
+      return privateJson(
         { error: 'Unable to verify dataset access', code: 'db_check_failed' },
         { status: 503 }
       );
     }
     if (!owned) {
-      return NextResponse.json(
+      return privateJson(
         { error: 'Dataset not found for this account', code: 'dataset_forbidden' },
         { status: 403 }
       );
@@ -76,18 +76,18 @@ export async function POST(req: Request) {
       // otherwise disappear from the dashboard while the UI claims success.
       if (dbError) {
         console.error('Insight persistence failed');
-        return NextResponse.json(
+        return privateJson(
           { error: 'Analysis could not be saved to your account', code: 'db_save_failed' },
           { status: 500 }
         );
       }
     }
 
-    return NextResponse.json(aiInsight, { status: 200, headers: { 'cache-control': 'private, no-store' } });
+    return privateJson(aiInsight, { status: 200 });
 
-  } catch (error: any) {
+  } catch {
     console.error('Analysis request failed');
-    return NextResponse.json(
+    return privateJson(
       { error: 'AI analysis failed', code: 'analysis_failed' },
       { status: 500 }
     );
