@@ -1,5 +1,6 @@
 'use client';
 import React, { useMemo, useState } from 'react';
+import { completeSum } from '@/lib/data/seriesMath';
 import {
   Area,
   Bar,
@@ -225,8 +226,8 @@ export const ClimateMonitor = () => {
   const normalPerDay = agro.data?.annualNormalMmPerDay ?? null;
 
   const current = weather.data?.current ?? null;
-  const todayEt0 = daily.find((d) => d.date === new Date().toISOString().slice(0, 10))?.et0Mm ?? forecast[0]?.et0Mm ?? null;
-  const rainWindow = agroDays.reduce((sum, d) => sum + (d.precipitationMm ?? 0), 0);
+  const todayEt0 = forecast[0]?.et0Mm ?? null;
+  const rainWindow = completeSum(agroDays.map(d => d.precipitationMm), agro.data?.window.days ?? 0);
   const anomaly = agro.data?.derived ?? null;
 
   return (
@@ -304,10 +305,10 @@ export const ClimateMonitor = () => {
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
-                <Metric label={`Rain past ${observed.length} d`} value={fmt(sum(observed.map((d) => d.precipitationSumMm)), 1)} unit="mm" />
-                <Metric label={`Rain next ${forecast.length} d`} value={fmt(sum(forecast.map((d) => d.precipitationSumMm)), 1)} unit="mm" tone="warn" />
+                <Metric label={`Rain past ${observed.length} d`} value={fmt(completeSum(observed.map((d) => d.precipitationSumMm)), 1)} unit="mm" />
+                <Metric label={`Rain next ${forecast.length} d`} value={fmt(completeSum(forecast.map((d) => d.precipitationSumMm)), 1)} unit="mm" tone="warn" />
                 <Metric label="ET0 today" value={fmt(todayEt0, 1)} unit="mm" />
-                <Metric label="Rain prob today" value={fmt((observed.at(-1) ?? forecast[0])?.precipitationProbabilityMaxPct, 0)} unit="%" />
+                <Metric label="Rain prob today" value={fmt(forecast[0]?.precipitationProbabilityMaxPct, 0)} unit="%" />
               </div>
 
               <div className="mt-4 overflow-x-auto">
@@ -687,9 +688,6 @@ function meanOf(values: (number | null)[]): number | null {
   return clean.length === 0 ? null : clean.reduce((a, b) => a + b, 0) / clean.length;
 }
 
-function sum(values: (number | null)[]): number {
-  return values.reduce<number>((total, v) => total + (v ?? 0), 0);
-}
 
 const SampleCard = ({
   title,

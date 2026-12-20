@@ -1,4 +1,5 @@
 import { cachedFetch } from './cache';
+import { isForecastDay } from './seriesMath';
 import { httpJson } from './http';
 import { provenanceFor, SOURCES } from './sources';
 import type {
@@ -100,7 +101,7 @@ function parseSeries(json: Record<string, unknown>): { daily: DailyWeatherPoint[
   const dailyRaw = json.daily as Record<string, unknown[]> | undefined;
   const hourlyRaw = json.hourly as Record<string, unknown[]> | undefined;
   const currentRaw = json.current as Record<string, unknown> | undefined;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
   const daily: DailyWeatherPoint[] = [];
   if (Array.isArray(dailyRaw?.time)) {
@@ -109,7 +110,7 @@ function parseSeries(json: Record<string, unknown>): { daily: DailyWeatherPoint[
       if (!date) continue;
       daily.push({
         date,
-        isForecast: date > today,
+        isForecast: isForecastDay(date, today),
         precipitationSumMm: num(dailyRaw.precipitation_sum?.[i]),
         precipitationProbabilityMaxPct: num(dailyRaw.precipitation_probability_max?.[i]),
         temperatureMaxC: num(dailyRaw.temperature_2m_max?.[i]),

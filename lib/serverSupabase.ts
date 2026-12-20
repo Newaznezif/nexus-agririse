@@ -3,14 +3,14 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const REQUIRED_ENV = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'] as const;
 
 export type Caller =
-  | { ok: true; userId: string; email: string | null }
+  | { ok: true; userId: string; email: string | null; dataClient: SupabaseClient }
   | { ok: false; status: 401 | 503; code: 'unauthenticated' | 'auth_unavailable'; message: string };
 
 /**
  * A fresh client per request: supabase-js keeps auth state on the instance, so a
  * cached client could carry one caller's session into another caller's request.
  */
-function createRequestClient(): SupabaseClient | null {
+function createRequestClient(token: string): SupabaseClient | null {
   const missing = REQUIRED_ENV.filter((name) => !process.env[name]);
   if (missing.length > 0) {
     console.error(`Server auth unavailable: missing ${missing.join(', ')}`);
@@ -19,6 +19,10 @@ function createRequestClient(): SupabaseClient | null {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    }
   );
 }
 
@@ -42,7 +46,7 @@ export async function verifyCaller(request: Request): Promise<Caller> {
     return { ok: false, status: 401, code: 'unauthenticated', message: 'Authentication required' };
   }
 
-  const client = createRequestClient();
+  const client = createRequestClient(token);
   if (!client) {
     return { ok: false, status: 503, code: 'auth_unavailable', message: 'Unable to verify credentials' };
   }
@@ -71,5 +75,5 @@ export async function verifyCaller(request: Request): Promise<Caller> {
     return { ok: false, status: 401, code: 'unauthenticated', message: 'Authentication required' };
   }
 
-  return { ok: true, userId, email };
+  return { ok: true, userId, email, dataClient: client };
 }

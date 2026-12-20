@@ -1,5 +1,6 @@
 "use client";
 import { useDemoMode } from '@/context/DemoModeContext';
+import Link from "next/link";
 import { ComparisonChart } from './ComparisonChart';
 import { demoDatasets } from '@/data/demoDatasets';
 import { demoInsights } from '@/data/demoInsights';
@@ -29,10 +30,11 @@ export const DashboardAnalytics = () => {
             </div>
             <p className="font-semibold text-gray-600 dark:text-gray-400 text-sm">{label}</p>
             <p className="text-xs mt-1.5 text-gray-300 dark:text-gray-600 max-w-[160px] leading-relaxed">
-              Upload and analyze a dataset to populate this chart
+              Review available account summaries in Analytics
             </p>
           </div>
         ))}
+        <Link href="/dashboard/analytics" className="text-sm font-semibold text-emerald-700 underline dark:text-emerald-400">Open analytics</Link>
       </div>
     );
   }

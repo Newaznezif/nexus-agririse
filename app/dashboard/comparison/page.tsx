@@ -55,7 +55,7 @@ export default function ComparisonPage() {
 
       const countryData = compareCountries(ds, ins);
       const rows = buildComparisonRows(countryData);
-      const opps = identifyOpportunities(countryData, isDemoMode);
+      const opps = identifyOpportunities(countryData);
 
       setCountryDataList(countryData);
       setComparisonRows(rows);
@@ -134,14 +134,14 @@ export default function ComparisonPage() {
 
       {/* SECTION 5: OPPORTUNITY GAP ANALYSIS */}
       <section>
-        <h2 className="text-xl font-semibold mb-4">Opportunity Gap Analysis</h2>
+        <h2 className="text-xl font-semibold mb-4">Risk classification comparisons</h2>
         <p className="mb-4 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
           {isDemoMode ? 'Demo examples are illustrative. ' : ''}
-          Suggestions use risk classifications and require independent price, supply and trade verification.
+          These comparisons use stored risk classifications. Trade potential requires separate evidence.
         </p>
         {opportunities.length === 0 ? (
           <div className="bg-white dark:bg-zinc-900 p-8 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-center text-sm text-gray-500">
-            Not enough regional datasets available for comparison.
+            No differing risk classifications are available for comparison.
             <br />
             Upload datasets from multiple countries to begin analysis.
           </div>

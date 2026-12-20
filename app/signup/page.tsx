@@ -17,7 +17,7 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(isSupabaseConfigured);
   const router = useRouter();
@@ -25,12 +25,16 @@ export default function SignupPage() {
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const checkSession = async () => {
-      const { data: { session } } = await getSupabase().auth.getSession();
-      if (session) {
-        router.replace('/dashboard');
-      } else {
-        setPageLoading(false);
+      try {
+        const { data: { session } } = await getSupabase().auth.getSession();
+        if (session) {
+          router.replace('/dashboard');
+          return;
+        }
+      } catch {
+        setError('Could not check your session. Please try again.');
       }
+      setPageLoading(false);
     };
     checkSession();
   }, [router]);
@@ -63,14 +67,19 @@ export default function SignupPage() {
       setLoading(false);
       return;
     }
-    const { error: authError } = await getSupabase().auth.signUp({ email, password });
-
-    if (authError) {
-      setError(authError.message);
+    try {
+      const { data, error: authError } = await getSupabase().auth.signUp({ email, password });
+      if (authError) setError(authError.message);
+      else if (data.session) {
+        setSuccess('Account created. Opening your dashboard…');
+        router.push('/dashboard');
+      } else {
+        setSuccess('Check your email for a confirmation link before signing in.');
+      }
+    } catch {
+      setError('Account creation could not be completed. Please try again.');
+    } finally {
       setLoading(false);
-    } else {
-      setSuccess(true);
-      setTimeout(() => router.push('/dashboard'), 2000);
     }
   };
 
@@ -116,18 +125,18 @@ export default function SignupPage() {
               {[
                 {
                   icon: <BrainCircuit size={20} className="text-emerald-300" />,
-                  title: "AI Analysis in 30 seconds",
-                  desc: "Upload any CSV and get structured market intelligence instantly.",
+                  title: "AI analysis",
+                  desc: "Analyze supported CSV datasets when the AI service is available.",
                 },
                 {
                   icon: <Globe size={20} className="text-blue-300" />,
                   title: "Cross-Border Intelligence",
-                  desc: "Compare markets across 14+ African countries simultaneously.",
+                  desc: "Compare countries represented in your stored datasets.",
                 },
                 {
                   icon: <ShieldCheck size={20} className="text-purple-300" />,
-                  title: "Enterprise-Grade Security",
-                  desc: "Row-level data isolation — your datasets are only ever yours.",
+                  title: "Account access",
+                  desc: "Sign-in is required for account data.",
                 },
               ].map((item) => (
                 <div key={item.title} className="flex items-start gap-4">
@@ -141,9 +150,9 @@ export default function SignupPage() {
             </div>
 
             <div className="bg-white/10 border border-white/20 rounded-2xl p-5">
-              <p className="text-sm font-semibold mb-2 text-white">Free forever plan includes:</p>
+              <p className="text-sm font-semibold mb-2 text-white">Workspace features</p>
               <div className="space-y-1.5">
-                {["Unlimited dataset uploads", "AI insight generation", "PDF report export", "Full demo mode access"].map((f) => (
+                {["CSV dataset uploads", "AI insight generation", "PDF report export", "Full demo mode access"].map((f) => (
                   <div key={f} className="flex items-center gap-2">
                     <CheckCircle2 size={14} className="text-emerald-300 shrink-0" />
                     <p className="text-xs text-blue-100">{f}</p>
@@ -154,7 +163,7 @@ export default function SignupPage() {
           </div>
 
           <p className="text-xs text-blue-300/70 mt-8">
-            &copy; 2026 Nexus AgriRise Africa · YALI-affiliated platform
+            &copy; 2026 Nexus AgriRise Africa · Nexus workspace
           </p>
         </div>
       </div>
@@ -187,7 +196,7 @@ export default function SignupPage() {
           {success && (
             <div className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 p-4 rounded-xl text-sm mb-6 border border-emerald-100 dark:border-emerald-800 flex items-center gap-2">
               <CheckCircle2 size={16} className="shrink-0" />
-              Account created! Redirecting to your dashboard…
+              {success}
             </div>
           )}
 
@@ -282,7 +291,7 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              disabled={loading || success}
+              disabled={loading || Boolean(success)}
               className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 mt-2"
             >
               {loading ? (

@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabaseClient";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /* =========================
    TYPES (light safety layer)
@@ -64,8 +65,8 @@ export async function getUserDatasets(userId: string) {
    INSIGHTS
 ========================= */
 
-export async function saveInsight(data: InsightInput) {
-  const { data: result, error } = await getSupabase()
+export async function saveInsight(data: InsightInput, client: SupabaseClient = getSupabase()) {
+  const { data: result, error } = await client
     .from("insights")
     .insert([
       {
@@ -127,8 +128,9 @@ export async function getUserInsights(userId: string) {
 export async function verifyDatasetOwnership(
   datasetId: string,
   userId: string,
+  client: SupabaseClient = getSupabase(),
 ): Promise<{ owned: boolean; error?: string }> {
-  const { count, error } = await getSupabase()
+  const { count, error } = await client
     .from("datasets")
     .select("id", { count: "exact", head: true })
     .eq("id", datasetId)

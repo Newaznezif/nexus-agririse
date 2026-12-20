@@ -7,7 +7,7 @@ export default function AuditPage() {
     <ComingSoonModule 
       title="Audit History" 
       icon={History} 
-      description="Cryptographically secured ledger of all intelligence exports, dataset uploads, and system authorizations for compliance reporting."
+      description="A history of dataset uploads, exports and account actions."
     />
   );
 }

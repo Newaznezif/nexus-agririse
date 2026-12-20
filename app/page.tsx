@@ -1,6 +1,6 @@
 "use client";
 import { Button } from "@/components/Button";
-import { Counter } from '@/components/Counter';
+import { useDemoMode } from '@/context/DemoModeContext';
 import { Footer } from '@/components/Footer';
 import { useRouter } from "next/navigation";
 import { AfricaMap } from "@/components/AfricaMap";
@@ -11,9 +11,6 @@ import {
   ShieldCheck,
   Globe,
   Zap,
-  Mail,
-  Phone,
-  MapPin,
   BrainCircuit,
   UploadCloud,
   BarChart3,
@@ -38,86 +35,66 @@ const fadeUp = {
 
 export default function Home() {
   const router = useRouter();
+  const { isDemoMode, toggleDemoMode } = useDemoMode();
+  const openDemo = () => { if (!isDemoMode) toggleDemoMode(); router.push('/dashboard'); };
 
   const features = [
     {
       icon: <UploadCloud size={28} className="text-emerald-600 dark:text-emerald-400" />,
       color: "bg-emerald-50 dark:bg-emerald-900/20",
       title: "Upload Agricultural Data",
-      desc: "Ingest CSV datasets from farms, markets, and cooperatives across any African country in seconds.",
+      desc: "Upload supported CSV datasets to an authenticated workspace.",
     },
     {
       icon: <BrainCircuit size={28} className="text-blue-600 dark:text-blue-400" />,
       color: "bg-blue-50 dark:bg-blue-900/20",
       title: "AI-Powered Analysis",
-      desc: "Our Advanced Intelligence Engine automatically extracts market trends, risk signals, and price forecasts from raw data.",
+      desc: "Review generated summaries, reported trends and risk classifications for supported datasets.",
     },
     {
       icon: <Globe size={28} className="text-purple-600 dark:text-purple-400" />,
       color: "bg-purple-50 dark:bg-purple-900/20",
       title: "Cross-Border Intelligence",
-      desc: "Compare markets across Ethiopia, Rwanda, CAR, and beyond — identify arbitrage and export opportunities in real time.",
+      desc: "Compare countries using stored datasets and independently verify suggested opportunities.",
     },
     {
       icon: <ShieldCheck size={28} className="text-rose-600 dark:text-rose-400" />,
       color: "bg-rose-50 dark:bg-rose-900/20",
       title: "Risk Assessment",
-      desc: "Every insight carries a Low / Medium / High risk score, so decision-makers can act with full situational awareness.",
+      desc: "Review the risk classification returned with a stored analysis.",
     },
     {
       icon: <BarChart3 size={28} className="text-amber-600 dark:text-amber-400" />,
       color: "bg-amber-50 dark:bg-amber-900/20",
       title: "Interactive Analytics",
-      desc: "Dynamic dashboards surface commodity trends, country comparisons, and opportunity gap analysis visually.",
+      desc: "Review available dataset summaries and country comparisons.",
     },
     {
       icon: <Zap size={28} className="text-teal-600 dark:text-teal-400" />,
       color: "bg-teal-50 dark:bg-teal-900/20",
       title: "Export-Ready Reports",
-      desc: "Download investor-grade PDF reports from any insight card to share intelligence with stakeholders instantly.",
+      desc: "Export available analyses and evidence reports as PDFs.",
     },
   ];
 
   const steps = [
-    { num: "01", title: "Create an Account", desc: "Sign up in under 60 seconds to join the Nexus network. No technical skills or credit card required.", icon: <User size={20} /> },
-    { num: "02", title: "Connect to Markets", desc: "The system autonomously monitors regional portals and agribusiness sources 24/7. No manual entry needed.", icon: <Radar size={20} /> },
-    { num: "03", title: "Automatic Data Sync", desc: "Raw data from across borders is instantly normalized, converting currencies and units into a single Unified View.", icon: <Database size={20} /> },
-    { num: "04", title: "Generate AI Insights", desc: "Our specialized AI analyzes the synchronized data to identify \"Arbitrage Alerts\" and risk levels in moments.", icon: <BrainCircuit size={20} /> },
-    { num: "05", title: "Drive Regional Growth", desc: "Access visual reports designed for immediate action. Discover where to sell and when to harvest with one tap.", icon: <TrendingUp size={20} /> },
+    { num: "01", title: "Create an Account", desc: "Create an account to use the workspace when authentication is available.", icon: <User size={20} /> },
+    { num: "02", title: "Connect to Markets", desc: "Explore available publisher data and check source status.", icon: <Radar size={20} /> },
+    { num: "03", title: "Review Sources", desc: "Review published observations with their original units and dates.", icon: <Database size={20} /> },
+    { num: "04", title: "Generate AI Insights", desc: "Analyze supported uploaded data when the AI service is configured.", icon: <BrainCircuit size={20} /> },
+    { num: "05", title: "Drive Regional Growth", desc: "Review available reports and independently verify findings before making decisions.", icon: <TrendingUp size={20} /> },
   ];
 
-  const stats = [
-    { value: "14+", label: "African Markets Covered" },
-    { value: "4", label: "AI Insight Categories" },
-    { value: "< 30s", label: "Average Analysis Time" },
-    { value: "100%", label: "Data Privacy Guaranteed" },
+  const areas = [
+    { title: "Climate", label: "Weather and drought", href: "/dashboard/climate" },
+    { title: "Markets", label: "Surveyed prices", href: "/dashboard/market" },
+    { title: "Maps", label: "Geographic layers", href: "/dashboard/map" },
+    { title: "Sources", label: "Coverage and status", href: "/dashboard/sources" },
   ];
-
-  const sampleInsights = [
-    {
-      country: "Ethiopia",
-      crop: "Maize",
-      risk: "Medium",
-      riskColor: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-      summary: "Farmgate prices rose 14% QoQ due to rainfall deficits in Oromia. Export arbitrage to South Sudan presents near-term opportunity.",
-      trend: "Prices trending upward · Supply gap ~180K MT",
-    },
-    {
-      country: "Rwanda",
-      crop: "Beans",
-      risk: "Low",
-      riskColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
-      summary: "FOB prices stable at USD 920/MT. Northern Province cooperatives achieving EU organic certification — USD 4.2M premium export lane opening.",
-      trend: "Export volumes +22% YoY · Strongly bullish",
-    },
-    {
-      country: "Ethiopia",
-      crop: "Coffee",
-      risk: "Low",
-      riskColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
-      summary: "Yirgacheffe Grade 1 commanding 40–65% premium over commodity futures. Direct-trade routes improving farmer income retention to 38%.",
-      trend: "Specialty premiums expanding · Record ECX volumes in Q1",
-    },
+  const examples = [
+    { title: "Climate monitoring", summary: "Explore weather and drought indicators with their dates and source information.", href: "/dashboard/climate" },
+    { title: "Market intelligence", summary: "Review published Ethiopian market prices by commodity, region and survey period.", href: "/dashboard/market" },
+    { title: "Geospatial workspace", summary: "Inspect administrative boundaries and available vegetation layers.", href: "/dashboard/map" },
   ];
 
   return (
@@ -166,7 +143,7 @@ export default function Home() {
 
             {/* Trust chips */}
             <div className="flex flex-wrap gap-3 mt-10">
-              {["Advanced Intelligence Engine", "Secure Cloud Infrastructure", "YALI Affiliated", "Open Source"].map((tag) => (
+              {["Climate monitoring", "Market observations", "Geospatial layers", "Source information"].map((tag) => (
                 <span key={tag} className="flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-full px-3 py-1.5">
                   <CheckCircle2 size={12} className="text-emerald-500" /> {tag}
                 </span>
@@ -198,9 +175,9 @@ export default function Home() {
       <section className="py-12 bg-emerald-600 dark:bg-emerald-800">
         <div className="container mx-auto px-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-white text-center">
-            {stats.map((s, i) => (
+            {areas.map((s, i) => (
               <motion.div
-                key={s.label}
+                key={s.title}
                 variants={fadeUp}
                 initial="hidden"
                 whileInView="show"
@@ -208,7 +185,7 @@ export default function Home() {
                 viewport={{ once: true }}
               >
                 <p className="text-4xl font-black mb-1">
-                  <Counter value={s.value} />
+                  <Link className="underline decoration-white/40 underline-offset-4" href={s.href}>{s.title}</Link>
                 </p>
                 <p className="text-emerald-100 text-sm font-medium">{s.label}</p>
               </motion.div>
@@ -290,7 +267,7 @@ export default function Home() {
 
           <div className="flex justify-center mt-16">
             <Button
-              label="Start Live Market Monitoring"
+              label="Explore Market Intelligence"
               onClick={() => router.push('/dashboard')}
               className="text-base px-10 py-4 rounded-full shadow-xl shadow-emerald-500/20 group"
             >
@@ -305,11 +282,11 @@ export default function Home() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14">
           <div>
             <span className="inline-block px-4 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-sm font-semibold mb-4 uppercase tracking-widest">
-              Live Sample Insights
+              Workspace views
             </span>
             <h2 className="text-4xl lg:text-5xl font-black tracking-tight text-gray-900 dark:text-white">
-              Real intelligence, <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-blue-600">real markets</span>
+              Explore the workspace <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-blue-600">and its data</span>
             </h2>
           </div>
           <Link
@@ -321,9 +298,9 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {sampleInsights.map((ins, i) => (
+          {examples.map((ins, i) => (
             <motion.div
-              key={ins.crop + ins.country}
+              key={ins.title}
               variants={fadeUp}
               initial="hidden"
               whileInView="show"
@@ -335,26 +312,22 @@ export default function Home() {
                 <div className="flex items-center gap-2">
                   <Sprout size={16} className="text-emerald-500" />
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                    {ins.country} · {ins.crop}
+                    Workspace guide
                   </span>
                 </div>
-                <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${ins.riskColor}`}>
-                  {ins.risk} Risk
-                </span>
               </div>
+              <h3 className="text-lg font-semibold">{ins.title}</h3>
               <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed flex-1">{ins.summary}</p>
-              <div className="text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-zinc-800 rounded-xl px-4 py-3 italic">
-                {ins.trend}
-              </div>
+              <Link href={ins.href} className="text-sm font-semibold text-emerald-700 underline dark:text-emerald-400">Open view</Link>
             </motion.div>
           ))}
         </div>
 
         <div className="mt-10 text-center">
-          <p className="text-sm text-gray-400 mb-4">These are sample insights. Upload your own data to generate tailored intelligence.</p>
+          <p className="text-sm text-gray-400 mb-4">Explore published sources or open the illustrative demo workspace.</p>
           <Button
-            label="Try Demo Mode Free"
-            onClick={() => router.push('/dashboard')}
+            label="Explore Demo Mode"
+            onClick={openDemo}
             className="text-sm px-8 py-3 rounded-full shadow-lg shadow-emerald-500/20"
           />
         </div>
@@ -374,11 +347,11 @@ export default function Home() {
             Start generating intelligence today.
           </h2>
           <p className="text-emerald-100 text-lg mb-10 max-w-xl mx-auto relative z-10">
-            No credit card. No setup. Enable Demo Mode and explore investor-grade African agribusiness insights in under 60 seconds.
+            Open Demo Mode to explore illustrative workspace data.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
             <button
-              onClick={() => router.push('/dashboard')}
+              onClick={openDemo}
               className="px-10 py-4 bg-white text-emerald-700 font-bold rounded-full hover:bg-emerald-50 transition-colors shadow-lg"
             >
               Launch Platform →
@@ -438,10 +411,10 @@ export default function Home() {
               className="grid grid-cols-2 gap-4"
             >
               {[
-                { icon: <Database size={24} />, title: "Private & Safe Data", desc: "Your agribusiness data is kept strictly separate and secure. Only authorized people in your team can see or access your information.", color: "text-blue-400" },
-                { icon: <BrainCircuit size={24} />, title: "Fast AI Analysis", desc: "Powered by our Advanced Intelligence Engine to give you clear market insights in under 30 seconds. We turn scattered data into smart decisions instantly.", color: "text-emerald-400" },
-                { icon: <ShieldCheck size={24} />, title: "Top-Level Security", desc: "Security is our main priority. We never share your data, and we use strong cloud encryption to keep your insights completely safe.", color: "text-purple-400" },
-                { icon: <Globe size={24} />, title: "Connected Markets", desc: "We link trade routes across Ethiopia, Rwanda, CAR, and beyond. One simple platform built for 14+ African markets and growing.", color: "text-rose-400" },
+                { icon: <Database size={24} />, title: "Account Data", desc: "Account access depends on the configured authentication and database policies.", color: "text-blue-400" },
+                { icon: <BrainCircuit size={24} />, title: "AI Analysis", desc: "Analyze uploaded datasets when the AI service is configured.", color: "text-emerald-400" },
+                { icon: <ShieldCheck size={24} />, title: "Top-Level Security", desc: "Security is our main priority. Account access depends on configured authentication and database policies.", color: "text-purple-400" },
+                { icon: <Globe size={24} />, title: "Connected Markets", desc: "Review available published market observations and compare stored datasets.", color: "text-rose-400" },
               ].map((card, i) => (
                 <motion.div
                   key={card.title}

@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from 'react';
-import { Mail, Phone, MapPin, Send } from 'lucide-react';
+import { Mail, MapPin, Send } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/Button';
 import { Footer } from '@/components/Footer';
@@ -42,10 +42,9 @@ export default function ContactPage() {
             </motion.p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto mb-24">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-24">
             {[
               { icon: <Mail size={32} />, title: "Email Us", detail: "arusha@agririse.africa" },
-              { icon: <Phone size={32} />, title: "Call Us", detail: "+251 900 000 000" },
               { icon: <MapPin size={32} />, title: "Headquarters", detail: "Addis Ababa, Ethiopia", sub: "Global reach" },
             ].map((card, index) => (
               <motion.div

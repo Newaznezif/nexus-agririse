@@ -1,10 +1,10 @@
-import { MarketIntelligence } from '@/components/data/MarketIntelligence';
+import { WeatherForecast } from '@/components/data/WeatherForecast';
 
 export const metadata = {
-  title: 'Market Intelligence · Nexus AgriRise',
-  description: 'WFP-surveyed Ethiopian market prices, NBE exchange rates and World Bank benchmarks, kept in separate labelled categories.',
+  title: 'Weather Forecasts · Nexus AgriRise',
+  description: 'Daily Open-Meteo weather forecasts with source information.',
 };
 
 export default function ForecastsPage() {
-  return <MarketIntelligence />;
+  return <WeatherForecast />;
 }

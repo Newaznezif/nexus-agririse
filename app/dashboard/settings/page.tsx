@@ -22,9 +22,10 @@ export default function SettingsPage() {
 
   function clearLocalCache() {
     try {
+      const hadCache = localStorage.getItem("cached_insights") !== null || localStorage.getItem("dashboard_state") !== null;
       localStorage.removeItem("cached_insights");
       localStorage.removeItem("dashboard_state");
-      setNotice("Local dashboard cache cleared. Your datasets were not changed.");
+      setNotice(hadCache ? "Local dashboard cache cleared. Your datasets were not changed." : "No saved dashboard cache was found.");
     } catch {
       setNotice("Local storage could not be cleared. Check your browser storage settings.");
     }

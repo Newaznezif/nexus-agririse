@@ -18,6 +18,7 @@ interface UploadCardProps {
 export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps) => {
   const { user } = useAuth();
   const [file, setFile] = useState<File | null>(null);
+  const [country, setCountry] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -83,21 +84,19 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
   const handleUpload = async () => {
     if (!file || !user) return;
 
-    // The server derives identity from this token; without a session there is no
-    // verifiable account to store the dataset or insight against.
-    const { data: { session } } = await getSupabase().auth.getSession();
-    if (!session?.access_token) {
-      setError('Please sign in to upload and analyze datasets.');
-      setProgress(0);
-      return;
-    }
-
     setLoading(true);
     setError(null);
     setProgress(60);
     setStatusText('Uploading to storage...');
 
     try {
+      // The server derives identity from the verified session token.
+      const { data: { session }, error: sessionError } = await getSupabase().auth.getSession();
+      if (sessionError || !session?.access_token) {
+        setError('Please sign in to upload and analyze datasets.');
+        setProgress(0);
+        return;
+      }
       // 1. Upload to Storage
       const { url, error: uploadError } = await uploadFile(user.id, file);
       
@@ -111,7 +110,7 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
         name: file.name,
         type: 'csv',
         fileUrl: url,
-        country: 'Global'
+        country: country.trim() || 'Unspecified'
       });
 
       if (dbError) {
@@ -152,6 +151,7 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
       // Reset after 3 seconds
       setTimeout(() => {
         setFile(null);
+        setCountry('');
         setSuccess(false);
         setProgress(0);
       }, 3000);
@@ -166,6 +166,7 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
   return (
     <div className="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col">
       <h3 className="font-semibold text-lg mb-2">Upload Agricultural Dataset</h3>
+      <p className="mb-3 text-sm text-slate-600 dark:text-zinc-400">Uploading sends the file to configured storage. Analysis sends up to 50 rows to the configured Gemini service.</p>
       <p className="text-sm text-gray-500 mb-6">Upload CSV or structured agricultural data for AI analysis.</p>
       
       <div 
@@ -183,6 +184,13 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
         </p>
       </div>
 
+      <label className="mb-4 block text-sm font-medium">
+        Country or area (optional)
+        <input value={country} maxLength={100} disabled={loading}
+          onChange={e => setCountry(e.target.value)}
+          className="mt-1 block w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+          placeholder="Enter the dataset's country or area" />
+      </label>
       <input 
         type="file" 
         className="hidden" 

@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   // Authorize before the paid provider call, so a reference to another account's
   // dataset cannot spend quota or write into that account's records.
   if (hasDatasetId) {
-    const { owned, error } = await verifyDatasetOwnership(datasetId as string, userId);
+    const { owned, error } = await verifyDatasetOwnership(datasetId as string, userId, caller.dataClient);
     if (error) {
       console.error(`Dataset ownership check failed for user ${userId}: ${error}`);
       return NextResponse.json(
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
         summary: aiInsight.marketSummary,
         riskLevel: aiInsight.riskLevel,
         trend: aiInsight.priceTrend
-      });
+      }, caller.dataClient);
 
       // A persisted-record failure is reported, not hidden: the insight would
       // otherwise disappear from the dashboard while the UI claims success.

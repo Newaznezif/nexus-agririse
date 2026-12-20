@@ -26,12 +26,16 @@ export default function LoginPage() {
     }
     if (!isSupabaseConfigured()) return;
     const checkSession = async () => {
-      const { data: { session } } = await getSupabase().auth.getSession();
-      if (session) {
-        router.replace('/dashboard');
-      } else {
-        setPageLoading(false);
+      try {
+        const { data: { session } } = await getSupabase().auth.getSession();
+        if (session) {
+          router.replace('/dashboard');
+          return;
+        }
+      } catch {
+        setError('Could not check your session. Please try signing in again.');
       }
+      setPageLoading(false);
     };
     checkSession();
   }, [router, isDemoMode]);
@@ -52,13 +56,14 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
-    const { error: authError } = await getSupabase().auth.signInWithPassword({ email, password });
-
-    if (authError) {
-      setError(authError.message);
+    try {
+      const { error: authError } = await getSupabase().auth.signInWithPassword({ email, password });
+      if (authError) setError(authError.message);
+      else router.push('/dashboard');
+    } catch {
+      setError('Sign-in could not be completed. Please try again.');
+    } finally {
       setLoading(false);
-    } else {
-      router.push('/dashboard');
     }
   };
 
@@ -94,9 +99,9 @@ export default function LoginPage() {
 
             <div className="space-y-4">
               {[
-                "Advanced Intelligence Engine market analysis in under 30 seconds",
-                "Cross-border comparison across 14+ markets",
-                "Investor-grade PDF report export",
+                "Analyze supported agricultural datasets",
+                "Compare stored country datasets",
+                "Export available reports as PDF",
                 "Full demo mode — no data required",
               ].map((point) => (
                 <div key={point} className="flex items-center gap-3">
@@ -108,7 +113,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-xs text-emerald-300/70 mt-8">
-            &copy; 2026 Nexus AgriRise Africa · YALI-affiliated platform
+            &copy; 2026 Nexus AgriRise Africa · Nexus workspace
           </p>
         </div>
       </div>
