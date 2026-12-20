@@ -42,8 +42,22 @@ export interface HttpOptions {
   retries?: number;
   maxBytes?: number;
   headers?: Record<string, string>;
+  /** Static, non-sensitive label used for redacted request metrics. */
+  metricOperation?: string;
+  /** Optional in-process observer for safe request timings; never contains a URL. */
+  onMetric?: (metric: HttpRequestMetric) => void;
   /** Only for sources that accept a body; all of ours are GET. */
   method?: 'GET' | 'HEAD';
+}
+
+export interface HttpRequestMetric {
+  operation: string;
+  attempt: number;
+  durationMs: number;
+  status: number | null;
+  responseBytes: number;
+  outcome: 'succeeded' | 'failed';
+  errorCode: SourceErrorCode | null;
 }
 
 type HttpOk =
@@ -58,7 +72,7 @@ type HttpKind = HttpOk['kind'];
 /** The success arm is narrowed to the shape that actually carries the payload. */
 export type HttpResult<K extends HttpKind> = Extract<HttpOk, { kind: K }> | HttpFail;
 
-function classify(status: number, retryAfter: string | null): SourceErrorCode {
+function classify(status: number): SourceErrorCode {
   if (status === 429) return 'rate_limited';
   if (status === 401 || status === 403) return 'auth_required';
   return 'http_status';
@@ -111,11 +125,17 @@ async function attempt(
   url: string,
   wanted: 'json' | 'text' | 'bytes',
   options: HttpOptions,
+  attemptNumber: number,
 ): Promise<HttpOk | { retry: true; error: SourceError } | { retry: false; error: SourceError }> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
+  let status: number | null = null;
+  let responseBytes = 0;
+  let errorCode: SourceErrorCode | null = null;
+  let outcome: HttpRequestMetric['outcome'] = 'failed';
 
   try {
     const res = await fetch(url, {
@@ -125,6 +145,7 @@ async function attempt(
       headers: { 'user-agent': USER_AGENT, accept: ACCEPT_BY_KIND[wanted], ...options.headers },
     });
 
+    status = res.status;
     const retryAfter = res.headers.get('retry-after');
     const botAction = res.headers.get(BOT_ACTION_HEADER);
 
@@ -135,6 +156,7 @@ async function attempt(
     // anyway. A 2xx that carries a real body is still served, even if an edge set this header:
     // the file arriving is the evidence that matters, not the header.
     if (res.status === 406 || (!res.ok && botAction !== null)) {
+      errorCode = 'publisher_blocked';
       const error: SourceError = {
         code: 'publisher_blocked',
         message:
@@ -147,7 +169,8 @@ async function attempt(
     }
 
     if (!res.ok) {
-      const code = classify(res.status, retryAfter);
+      const code = classify(res.status);
+      errorCode = code;
       const error: SourceError = {
         code,
         // Status only. The upstream body can be an HTML error page or contain
@@ -163,8 +186,11 @@ async function attempt(
 
     const bytes = await readCapped(res, maxBytes);
     if (!bytes) {
+      responseBytes = Number(res.headers.get('content-length') ?? '0') || 0;
+      errorCode = 'payload_too_large';
       return { retry: false, error: { code: 'payload_too_large', message: `Upstream payload exceeded ${maxBytes} bytes` } };
     }
+    responseBytes = bytes.byteLength;
 
     // A 2xx with no body used to be handed to the parsers as an empty document, which then
     // reported "the file parsed to zero usable rows" — a claim about the publisher's data
@@ -172,6 +198,7 @@ async function attempt(
     // retry, because reading zero bytes costs no bandwidth; an empty bot challenge is not,
     // because it is a policy answer rather than a transient one.
     if (bytes.byteLength === 0) {
+      errorCode = botAction !== null ? 'publisher_blocked' : 'empty_response';
       const error: SourceError =
         botAction !== null
           ? {
@@ -183,16 +210,26 @@ async function attempt(
       return { retry: botAction === null, error };
     }
 
-    if (wanted === 'bytes') return { ok: true, kind: 'bytes', bytes };
+    if (wanted === 'bytes') {
+      outcome = 'succeeded';
+      return { ok: true, kind: 'bytes', bytes };
+    }
     const text = new TextDecoder('utf-8').decode(bytes);
-    if (wanted === 'text') return { ok: true, kind: 'text', text };
+    if (wanted === 'text') {
+      outcome = 'succeeded';
+      return { ok: true, kind: 'text', text };
+    }
     try {
+      outcome = 'succeeded';
       return { ok: true, kind: 'json', json: JSON.parse(text) };
     } catch {
+      outcome = 'failed';
+      errorCode = 'parse_failed';
       return { retry: false, error: { code: 'parse_failed', message: 'Upstream response is not valid JSON' } };
     }
   } catch (err) {
     const aborted = err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+    errorCode = aborted ? 'timeout' : 'network';
     const error: SourceError = {
       code: aborted ? 'timeout' : 'network',
       // Node surfaces DNS/TLS detail in `message`; keep the shape, drop the host
@@ -202,6 +239,22 @@ async function attempt(
     return { retry: true, error };
   } finally {
     clearTimeout(timer);
+    if (options.metricOperation) {
+      const metric: HttpRequestMetric = {
+        operation: options.metricOperation,
+        attempt: attemptNumber,
+        durationMs: Date.now() - startedAt,
+        status,
+        responseBytes,
+        outcome,
+        errorCode,
+      };
+      console.info(JSON.stringify({
+        event: 'external_data_request',
+        ...metric,
+      }));
+      options.onMetric?.(metric);
+    }
   }
 }
 
@@ -210,7 +263,7 @@ async function request<K extends HttpKind>(url: string, wanted: K, options: Http
   let last: SourceError = { code: 'network', message: 'Request did not complete' };
 
   for (let attemptIndex = 0; attemptIndex <= retries; attemptIndex += 1) {
-    const outcome = await attempt(url, wanted, options);
+    const outcome = await attempt(url, wanted, options, attemptIndex + 1);
     // `attempt` only ever produces the payload arm it was asked for.
     if ('ok' in outcome && outcome.ok) return outcome as Extract<HttpOk, { kind: K }>;
     last = (outcome as { error: SourceError }).error;

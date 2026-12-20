@@ -1,0 +1,30 @@
+name: MODIS vegetation sync
+
+on:
+  schedule:
+    - cron: '20 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modis-vegetation-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'schedule' || github.ref == 'refs/heads/main'
+    environment: modis-production-sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sync new MODIS area observations
+        env:
+          SYNC_URL: ${{ vars.SYNC_URL }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: node scripts/run-sync.mjs --tasks modis-vegetation --fail-on-partial

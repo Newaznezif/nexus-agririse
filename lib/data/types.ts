@@ -85,7 +85,7 @@ export interface SourceDescriptor {
   homeUrl: string;
   license: string;
   /** Cadence the publisher actually uses — decides the staleness threshold. */
-  cadence: 'realtime' | 'hourly' | 'daily' | '8daily' | 'monthly' | 'quarterly' | 'annual' | 'irregular';
+  cadence: 'realtime' | 'hourly' | 'daily' | '8daily' | '16daily' | 'monthly' | 'quarterly' | 'annual' | 'irregular';
   /**
    * How long after the observation the publisher normally takes to release it.
    * Without this, NASA POWER's 2-3 day reanalysis latency would be reported as

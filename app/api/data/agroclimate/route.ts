@@ -2,14 +2,19 @@ import type { NextResponse } from 'next/server';
 
 import { badRequest, errorResponse, fromConnector, intParam, numberParam, stringParam, withExtras } from '@/lib/data/api';
 import { resolveLocation } from '@/lib/data/locations';
-import { computeRainfallAnomaly, getAgroclimateDaily, getAgroclimateNormals } from '@/lib/data/nasaPower';
+import {
+  computeRainfallAnomaly,
+  computeTemperatureAnomaly,
+  getAgroclimateDaily,
+  getAgroclimateNormals,
+} from '@/lib/data/nasaPower';
 
 /**
  * GET /api/data/agroclimate
  *
  * NASA POWER daily agroclimatology for one place, plus the 30-year normals for the
- * same grid cell and the rainfall anomaly derived from the two. The anomaly is
- * flagged as computed, because no publisher publishes it.
+ * same grid cell and rainfall/temperature anomalies derived from them. The
+ * indicators are flagged as computed, because no publisher publishes them.
  */
 export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
@@ -43,8 +48,12 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (!daily.ok) return fromConnector(daily, 6 * 3600);
 
   const normals = await getAgroclimateNormals(resolved.location);
-  const anomaly = normals.ok
-    ? computeRainfallAnomaly(daily.data.daily, normals.data.normals, `${start.toISOString().slice(0, 10)} → ${end.toISOString().slice(0, 10)}`)
+  const period = `${start.toISOString().slice(0, 10)} → ${end.toISOString().slice(0, 10)}`;
+  const rainfall = normals.ok
+    ? computeRainfallAnomaly(daily.data.daily, normals.data.normals, period, days)
+    : null;
+  const temperature = normals.ok
+    ? computeTemperatureAnomaly(daily.data.daily, normals.data.normals, period, days)
     : null;
 
   return withExtras(
@@ -55,7 +64,9 @@ export async function GET(request: Request): Promise<NextResponse> {
       annualNormalMmPerDay: normals.ok ? normals.data.annual.precipitationMmPerDay : null,
       normalsUnavailableReason: normals.ok ? null : normals.error.message,
       // Derived, not published: shown as a computation wherever it appears.
-      derived: anomaly ? { ...anomaly, valueKind: 'estimated' as const } : null,
+      derived: rainfall
+        ? { ...rainfall, temperature, valueKind: 'estimated' as const }
+        : null,
     },
     6 * 3600,
   );

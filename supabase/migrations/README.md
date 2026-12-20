@@ -49,19 +49,23 @@ Each file is safe to re-run: `create table if not exists`, `create index if not 
 `add column if not exists`, `create or replace view/function`, and `do $$` guards that only
 act when something is genuinely missing.
 
-A seventh file sits in this directory but is **not part of this pack**:
+Two follow-on files sit in this directory and are **not part of this six-file pack**:
 
 ```
 20261027000100_market_intel_view_lockdown.sql   revoke anon/authenticated SELECT on the
                                                 legacy unified_market_intel view (H-6)
+20261217000200_modis_vegetation_persistence.sql private MOD13Q1 composite, area-summary,
+                                                and baseline tables
 ```
 
-It has its own review and its own apply decision, and it has no dependency on the pack at all —
-the object it touches is the legacy harvester view, which none of the six files creates, drops or
-alters. It also sorts last, so `supabase db push` cannot apply it before the pack. Conversely,
-and this matters while the pack is still unapplied: `db push` applies *every* pending file, so it
-cannot be used to land only the lockdown. Paste that file's sections 1-3 into the SQL Editor for
-that. See section 10.
+The lockdown has its own review and apply decision and no dependency on the pack; the vegetation
+migration depends on the `data` schema and service-role grants established by files 0001 and
+0006. Both are additive and create no rows in existing tables. The vegetation migration enables
+and forces RLS and grants its private tables only to `service_role`; it does not expose `data`
+through PostgREST. They sort after the six-file pack, so `supabase db push` applies every pending
+file in timestamp order. Do not use it to apply only one of them; review the full pending set
+first. The lockdown's separate decision and its read-only preflight remain described in
+section 10.
 
 Before that file is applied, **P8 below is the pre-flight**: it is read-only, it captures the
 view's original ACL (which the lockdown's rollback section 4a cannot do without), and it answers
