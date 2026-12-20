@@ -7,7 +7,6 @@ interface Message {
   id: string;
   text: string;
   sender: 'bot' | 'user';
-  timestamp: Date;
 }
 
 export const ChatAssistant = () => {
@@ -19,10 +18,10 @@ export const ChatAssistant = () => {
       id: '1',
       text: "Hello! I am NEXUS ASSISTANT. How can I help you with African Agribusiness intelligence today?",
       sender: 'bot',
-      timestamp: new Date(),
     }
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const nextMessageId = useRef(1);
 
   // Show on scroll
   useEffect(() => {
@@ -49,10 +48,9 @@ export const ChatAssistant = () => {
     if (!input.trim()) return;
 
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: String(++nextMessageId.current),
       text: input,
       sender: 'user',
-      timestamp: new Date(),
     };
 
     setMessages(prev => [...prev, userMsg]);
@@ -61,10 +59,9 @@ export const ChatAssistant = () => {
     // Mock Bot Response
     setTimeout(() => {
       const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
+        id: String(++nextMessageId.current),
         text: getBotResponse(input),
         sender: 'bot',
-        timestamp: new Date(),
       };
       setMessages(prev => [...prev, botMsg]);
     }, 1000);
@@ -131,13 +128,15 @@ export const ChatAssistant = () => {
       <AnimatePresence>
         {isVisible && (
           <motion.button
+            aria-label={isOpen ? "Close help guide" : "Open help guide"}
+            aria-expanded={isOpen}
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => setIsOpen(!isOpen)}
-            className="fixed bottom-8 right-8 z-[60] w-16 h-16 bg-emerald-600 text-white rounded-full shadow-2xl flex items-center justify-center border-4 border-white dark:border-zinc-900 overflow-hidden group"
+            className="fixed bottom-4 right-4 z-[35] h-12 w-12 bg-emerald-600 text-white rounded-full shadow-lg flex items-center justify-center border-2 border-white dark:border-zinc-900 overflow-hidden group sm:bottom-6 sm:right-6"
           >
             <div className="absolute inset-0 bg-gradient-to-tr from-emerald-600 to-teal-400 group-hover:rotate-12 transition-transform duration-500" />
             {isOpen ? <X className="relative z-10 w-8 h-8" /> : <Bot className="relative z-10 w-8 h-8" />}
@@ -152,7 +151,7 @@ export const ChatAssistant = () => {
             initial={{ y: 100, opacity: 0, scale: 0.9 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 100, opacity: 0, scale: 0.9 }}
-            className="fixed bottom-28 right-8 z-[60] w-[90vw] md:w-[400px] h-[500px] bg-white dark:bg-zinc-900 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] border border-gray-100 dark:border-zinc-800 flex flex-col overflow-hidden"
+            className="fixed bottom-20 right-4 z-[35] w-[calc(100vw-2rem)] max-w-[400px] h-[min(500px,calc(100dvh-6rem))] bg-white dark:bg-zinc-900 rounded-2xl shadow-xl border border-gray-100 dark:border-zinc-800 flex flex-col overflow-hidden sm:right-6"
           >
             {/* Header */}
             <div className="bg-emerald-600 p-6 flex items-center justify-between">
@@ -162,10 +161,10 @@ export const ChatAssistant = () => {
                 </div>
                 <div>
                   <h3 className="font-black text-sm uppercase tracking-widest">NEXUS ASSISTANT</h3>
-                  <p className="text-[10px] text-emerald-100 opacity-80 uppercase font-bold">Online | AI Powered</p>
+                  <p className="text-xs text-emerald-100">Guided help</p>
                 </div>
               </div>
-              <button onClick={() => setIsOpen(false)} className="text-white/80 hover:text-white transition-colors">
+              <button type="button" aria-label="Close help guide" onClick={() => setIsOpen(false)} className="text-white/80 hover:text-white transition-colors">
                 <X size={20} />
               </button>
             </div>

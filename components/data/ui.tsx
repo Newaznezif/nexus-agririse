@@ -15,11 +15,11 @@ export const Panel = ({
   children: React.ReactNode;
   className?: string;
 }) => (
-  <section className={`bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm p-4 md:p-5 ${className}`}>
-    <div className="flex items-start justify-between gap-3">
+  <section className={`min-w-0 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 p-4 md:p-5 ${className}`}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 className="text-xs font-black uppercase tracking-widest text-gray-400">{title}</h2>
-        {hint && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-relaxed max-w-2xl">{hint}</p>}
+        <h2 className="text-base font-semibold tracking-tight text-slate-900 dark:text-zinc-100">{title}</h2>
+        {hint && <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1 leading-relaxed max-w-2xl">{hint}</p>}
       </div>
       {right}
     </div>
@@ -28,8 +28,8 @@ export const Panel = ({
 );
 
 export const Loading = ({ label = 'Loading' }: { label?: string }) => (
-  <div className="flex items-center gap-2 py-8 text-sm text-gray-500 dark:text-gray-400">
-    <Loader2 size={16} className="animate-spin" />
+  <div role="status" className="flex items-center gap-2 py-8 text-sm text-gray-500 dark:text-gray-400">
+    <Loader2 size={16} aria-hidden="true" className="animate-spin" />
     {label}…
   </div>
 );
@@ -52,7 +52,7 @@ export const Metric = ({ label, value, unit, tone }: { label: string; value: str
           : 'text-gray-900 dark:text-white';
   return (
     <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-800">
-      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{label}</p>
+      <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">{label}</p>
       <p className={`text-xl font-black tracking-tight mt-1 ${toneCls}`}>
         {value}
         {unit && <span className="text-xs font-semibold text-gray-400 ml-1">{unit}</span>}

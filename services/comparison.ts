@@ -1,4 +1,4 @@
-import { Dataset, Insight } from '@/types';
+import type { Dataset, Insight } from '@/types';
 
 export interface CountryData {
   country: string;
@@ -82,7 +82,7 @@ export function buildComparisonRows(countryDataList: CountryData[]): ComparisonR
   return rows;
 }
 
-export function identifyOpportunities(countryDataList: CountryData[]): OpportunityGap[] {
+export function identifyOpportunities(countryDataList: CountryData[], allowDemoExamples = false): OpportunityGap[] {
   const opportunities: OpportunityGap[] = [];
 
   const withData = countryDataList.filter((c) => c.insights.length > 0);
@@ -102,7 +102,7 @@ export function identifyOpportunities(countryDataList: CountryData[]): Opportuni
   }
 
   // Add static seed insights for demo if no real data yet
-  if (opportunities.length === 0) {
+  if (opportunities.length === 0 && allowDemoExamples) {
     opportunities.push(
       {
         title: 'Rwanda Maize Supply Gap',

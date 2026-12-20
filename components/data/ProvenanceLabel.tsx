@@ -83,7 +83,7 @@ export const ProvenanceLabel = ({ provenance, context, compact = false }: Props)
   const kind = KIND_LABEL[provenance.valueKind] ?? KIND_LABEL.estimated;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
       <span className={`px-1.5 py-0.5 rounded-md font-semibold ${kind.cls}`}>{kind.label}</span>
       {provenance.stale && (
         <span className="px-1.5 py-0.5 rounded-md font-semibold bg-orange-50 text-orange-700 dark:bg-orange-900/20 dark:text-orange-400">
@@ -100,6 +100,7 @@ export const ProvenanceLabel = ({ provenance, context, compact = false }: Props)
         href={provenance.sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
+        aria-label={`Open source: ${provenance.source} (new tab)`}
         className="underline decoration-gray-300 underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400"
       >
         source

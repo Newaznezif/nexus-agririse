@@ -527,14 +527,14 @@ export const EthiopiaRegionMap = () => {
         title="Map"
         hint="Outlines are generalised for drawing and help you pick an area; they do not settle legal boundaries. Dense layers are served for the extent you are looking at, and the counts below say how much of the published layer that is."
         right={
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2">
             {busy && <Refreshing />}
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => zoomBy(-1)}
                 aria-label="Zoom out"
-                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
+                className="h-10 w-10 rounded-lg bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
               >
                 <Minus size={14} />
               </button>
@@ -543,7 +543,7 @@ export const EthiopiaRegionMap = () => {
                 type="button"
                 onClick={() => zoomBy(1)}
                 aria-label="Zoom in"
-                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
+                className="h-10 w-10 rounded-lg bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
               >
                 <Plus size={14} />
               </button>
@@ -554,7 +554,7 @@ export const EthiopiaRegionMap = () => {
                   setCommitted(HOME);
                 }}
                 aria-label="Reset the view to all of Ethiopia"
-                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
+                className="h-10 w-10 rounded-lg bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
               >
                 <RotateCcw size={13} />
               </button>
@@ -570,6 +570,7 @@ export const EthiopiaRegionMap = () => {
               <button
                 key={l.id}
                 type="button"
+                aria-pressed={rasterId === l.id}
                 onClick={() => {
                   setRasterId(l.id);
                   setTileFailure(false);
@@ -594,11 +595,13 @@ export const EthiopiaRegionMap = () => {
             {index.error && <span className="text-[11px] text-orange-600 dark:text-orange-400">Layer list unavailable: {index.error.message}</span>}
           </div>
 
+          <details className="rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-zinc-200">Additional vector layers</summary>
           {GROUPS.map((group) => {
             const inGroup = entries.filter((e) => e.group === group);
             if (inGroup.length === 0) return null;
             return (
-              <div key={group} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div key={group} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{GROUP_LABEL[group]}</span>
                 {inGroup.map((e) => (
                   <Toggle
@@ -614,6 +617,7 @@ export const EthiopiaRegionMap = () => {
               </div>
             );
           })}
+          </details>
         </div>
 
         {raster && (

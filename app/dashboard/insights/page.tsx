@@ -60,7 +60,9 @@ export default function InsightsPage() {
     if (!loading && !user) {
       router.push('/login');
     } else if (user) {
-      fetchData();
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) void fetchData(); });
+      return () => { cancelled = true; };
     }
   }, [user, loading, router, fetchData]);
 
@@ -129,7 +131,7 @@ export default function InsightsPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-3xl font-black tracking-tight text-gray-900 dark:text-white uppercase">
-              Market Intelligence
+              AI insights
             </h1>
           </div>
           <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">

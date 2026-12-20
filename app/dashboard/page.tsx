@@ -25,7 +25,6 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [fetching, setFetching] = useState(true);
   const [pipelineFreshness, setPipelineFreshness] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,28 +53,20 @@ export default function DashboardPage() {
   const insightTimelineRef = useRef<InsightTimelineHandle>(null);
 
   const fetchDatasets = useCallback(async () => {
-    if (!user) return;
-    setFetching(true);
-    try {
-      const { data, success } = await getUserDatasets(user.id);
-      if (success && data) setDatasets(data);
-    } finally {
-      setFetching(false);
-    }
-  }, [user]);
+    if (!user || isDemoMode) return;
+    const { data, success } = await getUserDatasets(user.id);
+    if (success && data) setDatasets(data);
+  }, [user, isDemoMode]);
 
   useEffect(() => {
     if (!loading && !user) {
       router.push('/login');
     } else if (user) {
-      fetchDatasets();
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) void fetchDatasets(); });
+      return () => { cancelled = true; };
     }
   }, [user, loading, router, fetchDatasets]);
-
-  // In demo mode, always show fetched immediately
-  useEffect(() => {
-    if (isDemoMode) setFetching(false);
-  }, [isDemoMode]);
 
   if (loading) {
     return (
@@ -112,34 +103,34 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* HERO WELCOME BANNER */}
-      <div className="bg-gradient-to-r from-emerald-600 to-teal-700 dark:from-emerald-800 dark:to-teal-900 rounded-2xl p-8 text-white shadow-lg">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <Sparkles size={20} className="text-emerald-200" />
-              <span className="text-emerald-200 text-sm font-medium uppercase tracking-widest">Nexus AgriRise Africa</span>
+              <Sparkles size={18} className="text-emerald-700 dark:text-emerald-400" />
+              <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Workspace overview</span>
             </div>
-            <h1 className="text-3xl font-bold leading-tight">
-              AI-powered Agribusiness Intelligence<br className="hidden md:block" /> for African Growth
+            <h1 className="text-2xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+              Agricultural intelligence overview
             </h1>
-            <p className="text-emerald-100 mt-2 text-sm max-w-xl">
-              Upload agricultural datasets, generate AI-powered market insights, and discover cross-border trade opportunities across Africa.
+            <p className="mt-2 max-w-xl text-sm text-slate-600 dark:text-zinc-400">
+              Review your datasets and insights, or explore climate, market and geographic data.
             </p>
-            <div className="mt-4 flex items-center gap-2 text-xs text-emerald-100 bg-white/15 dark:bg-black/20 w-fit px-3 py-1 rounded-full border border-white/10 shadow-sm backdrop-blur-sm">
-              <span className={`w-2 h-2 rounded-full ${pipelineFreshness ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}`} />
-              <span className="font-medium">Data Pipeline: {pipelineFreshness ? `Last run ${pipelineFreshness}` : 'Retrieving status...'}</span>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-zinc-400">
+              <span>{pipelineFreshness ? `Last stored sync: ${pipelineFreshness}` : 'No stored sync status available'}</span>
+              <Link href="/dashboard/sources" className="font-semibold text-emerald-700 underline dark:text-emerald-400">View source status</Link>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3">
             <DemoToggle />
             <Link href="/dashboard/comparison"
-              className="flex items-center gap-2 px-4 py-2 bg-white/20 hover:bg-white/30 text-white rounded-lg text-sm font-medium transition-colors border border-white/20">
+              className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
               <Globe2 size={15} /> Cross-Border Intel
             </Link>
           </div>
         </div>
         {isDemoMode && (
-          <div className="mt-4 flex items-center gap-2 bg-violet-600/30 border border-violet-400/30 rounded-lg px-4 py-2 text-sm text-violet-100">
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-4 py-2 text-sm text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">
             <span className="w-2 h-2 rounded-full bg-violet-300 animate-pulse" />
             Demo Mode active — using pre-loaded African agribusiness intelligence data
           </div>

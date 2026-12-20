@@ -1,6 +1,6 @@
 "use client";
 import { OpportunityGap } from '@/services/comparison';
-import { ArrowRight, Zap } from 'lucide-react';
+import { Zap } from 'lucide-react';
 
 interface OpportunityGapCardProps {
   opportunity: OpportunityGap;
@@ -43,9 +43,6 @@ export const OpportunityGapCard = ({ opportunity }: OpportunityGapCardProps) => 
         {opportunity.suggestedAction}
       </p>
 
-      <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1 cursor-pointer hover:underline">
-        View full analysis <ArrowRight size={12} />
-      </div>
     </div>
   );
 };

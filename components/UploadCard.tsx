@@ -171,13 +171,12 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
       <div 
         onDrop={handleDrop}
         onDragOver={handleDragOver}
-        onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-lg p-10 flex flex-col items-center justify-center text-center transition-colors cursor-pointer mb-4 flex-1
+        className={`border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center text-center transition-colors mb-4 flex-1
           ${file ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10' : 'border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800/50'}`}
       >
         <UploadCloud className={`${file ? 'text-emerald-500' : 'text-gray-400'} mb-3`} size={32} />
-        <p className="font-medium text-sm">
-          {file ? file.name : "Drag & drop zone or click to select"}
+        <p className="max-w-full break-all font-medium text-sm">
+          {file ? file.name : "Drop a CSV file here or choose a file below"}
         </p>
         <p className="text-xs text-gray-400 mt-1">
           {file ? `${(file.size / 1024).toFixed(1)} KB` : "Supported formats: CSV only (Max 10MB)"}
@@ -193,13 +192,13 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
       />
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400 text-sm rounded-md border border-red-100 dark:border-red-800">
+        <div role="alert" className="mb-4 p-3 bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400 text-sm rounded-md border border-red-100 dark:border-red-800">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="mb-4 p-3 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 text-sm rounded-md border border-emerald-100 dark:border-emerald-800">
+        <div role="status" className="mb-4 p-3 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 text-sm rounded-md border border-emerald-100 dark:border-emerald-800">
           Dataset uploaded successfully!
         </div>
       )}
@@ -211,12 +210,12 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
       )}
 
       <div className="flex justify-between items-center mt-auto">
-        <label 
-          className="text-sm text-blue-600 hover:underline cursor-pointer"
+        <button type="button" disabled={loading}
+          className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400"
           onClick={() => fileInputRef.current?.click()}
         >
           Choose CSV File
-        </label>
+        </button>
         <Button 
           label={loading ? "Uploading..." : "Upload Dataset"} 
           onClick={handleUpload} 

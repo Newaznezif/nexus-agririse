@@ -130,3 +130,53 @@
     @apply font-sans;
   }
 }
+
+/* Shared navigation and interaction styles */
+@layer components {
+  .nav-link {
+    @apply rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-emerald-800 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-400;
+  }
+  .nav-link.is-current {
+    @apply bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300;
+  }
+  .workspace-link {
+    @apply flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white;
+  }
+  .workspace-link.is-current {
+    @apply bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300;
+    box-shadow: inset 3px 0 0 #047857;
+  }
+  .icon-control {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800;
+  }
+  .workspace-dialog {
+    position: fixed;
+    inset: 0 auto 0 0;
+    margin: 0;
+    width: min(20rem, 90vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 90vw;
+    border: 0;
+    padding: 0;
+  }
+  .workspace-dialog[open] { display: flex; flex-direction: column; }
+  .workspace-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+  .skip-link {
+    @apply fixed left-3 top-3 z-[100] -translate-y-24 rounded-lg bg-emerald-800 px-4 py-3 font-semibold text-white focus:translate-y-0;
+  }
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
