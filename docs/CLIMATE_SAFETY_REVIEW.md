@@ -44,3 +44,17 @@ TypeScript, focused ESLint and the local production build passed.
 These are local checks and do not establish production persistence or a
 successful release of the climate fix. Provider requests and database writes
 require separate live verification.
+
+## Combined archive provenance
+
+The climate response reports usable precipitation date bounds and per-range
+valid-day counts. Bounds can contain gaps. The baseline remains 1991–2020
+and is reported separately. Archive endpoints are listed in the provenance
+alongside the common archive endpoint. The oldest retrieval timestamp is
+used when all ranges have timestamps.
+
+Each uncached location currently makes four parallel archive requests.
+The prior live preview returned successfully without a reported rate limit
+in the tested location. This does not establish capacity under concurrent
+traffic. Keep the current behavior for this correction and monitor upstream
+429 responses and latency before introducing concurrency controls.

@@ -36,6 +36,9 @@ export interface SpeiResult {
 export interface ClimateIndices {
   observedThrough: string;
   baselinePeriod: string;
+  observationStart: string;
+  observationEnd: string;
+  archiveCoverage: { requestedStart: string; requestedEnd: string; observationStart: string | null; observationEnd: string | null; validDays: number }[];
   scales: SpiResult[];
   spei: SpeiResult[];
 }
@@ -77,14 +80,7 @@ function daysInMonth(key: string): number {
 
 function aggregateMonthlyHydroclimate(daily: DailyWeatherPoint[]): Map<string, MonthlyTotal> {
   const totals = new Map<string, MonthlyTotal>();
-  // Duplicate dates cannot count as additional coverage. Withhold ambiguous days.
-  const counts = new Map<string, number>();
-  for (const point of daily) counts.set(point.date, (counts.get(point.date) ?? 0) + 1);
-  for (const point of daily) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(point.date)) continue;
-    const parsed = Date.parse(`${point.date}T00:00:00Z`);
-    if (point.isForecast || counts.get(point.date) !== 1 || !Number.isFinite(parsed)
-      || isoDate(new Date(parsed)) !== point.date) continue;
+  for (const point of usableClimateDays(daily)) {
     const key = point.date.slice(0, 7);
     const total = totals.get(key) ?? {
       precipitationMm: 0,
@@ -106,6 +102,20 @@ function aggregateMonthlyHydroclimate(daily: DailyWeatherPoint[]): Map<string, M
     totals.set(key, total);
   }
   return totals;
+}
+
+/** Keep only unambiguous historical days with usable precipitation. */
+function usableClimateDays(daily: DailyWeatherPoint[]): DailyWeatherPoint[] {
+  const counts = new Map<string, number>();
+  for (const point of daily) counts.set(point.date, (counts.get(point.date) ?? 0) + 1);
+  return daily.filter((point) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(point.date)) return false;
+    const parsed = Date.parse(`${point.date}T00:00:00Z`);
+    return !point.isForecast && counts.get(point.date) === 1 && Number.isFinite(parsed)
+      && isoDate(new Date(parsed)) === point.date
+      && typeof point.precipitationSumMm === 'number'
+      && Number.isFinite(point.precipitationSumMm) && point.precipitationSumMm >= 0;
+  });
 }
 
 function accumulation(
@@ -395,26 +405,63 @@ export function climateArchiveRanges(end: string): { start: string; end: string 
 export async function getClimateIndices(
   location: LocationRef,
   now = new Date(),
+  fetchHistory: typeof getHydroclimateHistory = getHydroclimateHistory,
 ): Promise<ConnectorResult<ClimateIndices>> {
   const observedThrough = lastCompleteMonthEnd(now);
   // Each range is independently cached by the provider connector.
   // A failed range must not be treated as a complete historical baseline.
-  const histories = await Promise.all(climateArchiveRanges(observedThrough).map((range) =>
-    getHydroclimateHistory({ location, ...range }),
+  const ranges = climateArchiveRanges(observedThrough);
+  const histories = await Promise.all(ranges.map((range) =>
+    fetchHistory({ location, ...range }),
   ));
   const failure = histories.find((history) => !history.ok);
   if (failure && !failure.ok) return failure;
   const successful = histories.filter((history) => history.ok);
   if (successful.length === 0) throw new Error('No climate archive ranges requested');
-  const daily = successful.flatMap((history) => history.data.daily);
+  const daily = successful.flatMap((history, index) => history.data.daily.filter(
+    (day) => day.date >= ranges[index].start && day.date <= ranges[index].end,
+  ));
+  const usable = usableClimateDays(daily);
+  const dates = usable.map((day) => day.date).sort();
+  const observationStart = dates[0];
+  const observationEnd = dates.at(-1);
+  if (!observationStart || !observationEnd) {
+    return {
+      ok: false,
+      error: { code: 'no_data', message: 'No usable historical precipitation days were returned.' },
+      provenance: { ...successful[0].provenance, observedAt: null, stale: true },
+    };
+  }
+  const archiveCoverage = ranges.map((range) => {
+    const days = dates.filter((date) => date >= range.start && date <= range.end);
+    return {
+      requestedStart: range.start, requestedEnd: range.end,
+      observationStart: days[0] ?? null, observationEnd: days.at(-1) ?? null, validDays: days.length,
+    };
+  });
+  if (archiveCoverage.some((range) => range.validDays === 0)) {
+    return {
+      ok: false,
+      error: { code: 'no_data', message: 'A required historical archive range contains no usable precipitation days.' },
+      provenance: { ...successful[0].provenance, observedAt: null, stale: true },
+    };
+  }
 
   const targetMonth = observedThrough.slice(0, 7);
   const scales = computeSpi(daily, targetMonth);
   const spei = computeSpei(daily, targetMonth);
-  const provenance: Provenance = {
+  const retrieved = successful.map((history) => history.provenance.retrievedAt);
+  const provenance: Provenance & { archiveEndpoints: string[] } = {
     ...successful[successful.length - 1].provenance,
+    endpoint: 'https://archive-api.open-meteo.com/v1/archive',
+    archiveEndpoints: successful.map((history) => history.provenance.endpoint),
+    retrievedAt: retrieved.every((stamp): stamp is string => stamp !== null) ? [...retrieved].sort()[0] : null,
     servedFromCache: successful.every((history) => history.provenance.servedFromCache),
-    observedAt: observedThrough,
+    // Historical chunks are expected to contain old observations. Flag a
+    // missing latest day conservatively even if the last chunk was fresh.
+    stale: successful[successful.length - 1].provenance.stale || observationEnd < observedThrough,
+    observedAt: observationEnd,
+    coverage: `${location.name}, ${location.admin1 ?? 'Ethiopia'}; usable daily dates ${observationStart} to ${observationEnd} (${dates.length} days, gaps possible)`,
     valueKind: 'estimated',
     units: 'standard deviations',
     methodology:
@@ -426,6 +473,9 @@ export async function getClimateIndices(
     ok: true,
     data: {
       observedThrough,
+      observationStart,
+      observationEnd,
+      archiveCoverage,
       baselinePeriod: `${REFERENCE_START_YEAR}-01 to ${REFERENCE_END_YEAR}-12`,
       scales,
       spei,
