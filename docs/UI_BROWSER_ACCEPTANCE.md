@@ -32,11 +32,11 @@ layouts were also visually inspected at the six sizes.
 
 The final Chromium run completed 120 route/viewport checks and 35 interaction
 checks with zero recorded action failures. Browser console output included 21
-HTTP 502 resource errors and 10 DNS errors during external-data requests.
+HTTP 502 resource errors and 7 DNS errors during external-data requests.
 No uncaught page errors were recorded.
 
 TypeScript, the production build and ESLint completed successfully. ESLint
-reported 45 warnings and no errors. The comparison presentation tests passed
+reported 26 warnings and no errors. The comparison presentation tests passed
 3/3, climate tests passed 7/7 and vegetation tests passed 25/25.
 
 | Routes | Interaction evidence |
@@ -78,3 +78,16 @@ were verified with browser-only fixtures. External translation could not be
 verified. Authentication, persistent uploads, authenticated report generation
 and account operations require configured services and credentials. Demo mode
 does not establish those workflows. No production deployment was tested.
+
+## Final code review
+
+The final review removed unused state and imports, narrowed upload and translation
+types, labeled stored demo analyses, and corrected a nested main landmark.
+The updated local build was tested again with the browser procedure above.
+
+The 26 remaining lint warnings comprise 13 explicit-any warnings in existing
+data, service and chart code, 8 unused-variable warnings in existing modules,
+and 5 image optimization warnings for existing public-page images. They were
+left outside this UI correction scope. The warnings do not establish runtime
+correctness for those modules. No API routes, dependency files or environment
+configuration changed in this branch.

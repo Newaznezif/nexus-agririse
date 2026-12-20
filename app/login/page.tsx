@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabaseClient';
-import { Button } from '@/components/Button';
 import { DemoToggle } from '@/components/DemoToggle';
 import { useDemoMode } from '@/context/DemoModeContext';
 import Link from 'next/link';

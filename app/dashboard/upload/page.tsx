@@ -16,7 +16,7 @@ export default function UploadPage() {
   const { isDemoMode } = useDemoMode();
   const router = useRouter();
 
-  const [previewData, setPreviewData] = useState<any[] | null>(null);
+  const [previewData, setPreviewData] = useState<Record<string, unknown>[] | null>(null);
   const [previewColumns, setPreviewColumns] = useState<string[]>([]);
   const [previewFileName, setPreviewFileName] = useState<string>('');
 
@@ -26,7 +26,7 @@ export default function UploadPage() {
     }
   }, [user, loading, router]);
 
-  const handlePreviewReady = (data: any[], columns: string[], fileName: string) => {
+  const handlePreviewReady = (data: Record<string, unknown>[], columns: string[], fileName: string) => {
     setPreviewData(data);
     setPreviewColumns(columns);
     setPreviewFileName(fileName);

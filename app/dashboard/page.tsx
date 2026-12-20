@@ -47,7 +47,7 @@ export default function DashboardPage() {
     fetchFreshness();
   }, [user, isDemoMode]);
 
-  const [previewData, setPreviewData] = useState<any[] | null>(null);
+  const [previewData, setPreviewData] = useState<Record<string, unknown>[] | null>(null);
   const [previewColumns, setPreviewColumns] = useState<string[]>([]);
   const [previewFileName, setPreviewFileName] = useState<string>('');
 
@@ -90,7 +90,7 @@ export default function DashboardPage() {
   const insightCount = isDemoMode ? demoInsights.length : 0;
   const countries = [...new Set(activeDatasets.map(d => d.country).filter(Boolean))];
 
-  const handlePreviewReady = (data: any[], columns: string[], fileName: string) => {
+  const handlePreviewReady = (data: Record<string, unknown>[], columns: string[], fileName: string) => {
     setPreviewData(data);
     setPreviewColumns(columns);
     setPreviewFileName(fileName);

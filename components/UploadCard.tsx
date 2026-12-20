@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { UploadProgress } from './UploadProgress';
 
 interface UploadCardProps {
-  onPreviewReady: (data: any[], columns: string[], fileName: string) => void;
+  onPreviewReady: (data: Record<string, unknown>[], columns: string[], fileName: string) => void;
   onUploadComplete: () => void;
 }
 
@@ -156,8 +156,8 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
         setProgress(0);
       }, 3000);
 
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred during upload.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred during upload.');
     } finally {
       setLoading(false);
     }

@@ -27,8 +27,6 @@ export default function ComparisonPage() {
   const { isDemoMode } = useDemoMode();
   const router = useRouter();
 
-  const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [insights, setInsights] = useState<Insight[]>([]);
   const [countryDataList, setCountryDataList] = useState<CountryData[]>([]);
   const [comparisonRows, setComparisonRows] = useState<ComparisonRow[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityGap[]>([]);
@@ -55,9 +53,6 @@ export default function ComparisonPage() {
         ins = insResult.data || [];
       }
 
-      setDatasets(ds);
-      setInsights(ins);
-
       const countryData = compareCountries(ds, ins);
       const rows = buildComparisonRows(countryData);
       const opps = identifyOpportunities(countryData, isDemoMode);
@@ -65,7 +60,7 @@ export default function ComparisonPage() {
       setCountryDataList(countryData);
       setComparisonRows(rows);
       setOpportunities(opps);
-    } catch (err: any) {
+    } catch {
       setError("Failed to load regional intelligence data.");
     } finally {
       setFetching(false);
@@ -106,7 +101,7 @@ export default function ComparisonPage() {
           Cross-Border Intelligence Dashboard
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Regional agribusiness market comparison across African economies
+          {isDemoMode ? "Illustrative demo data" : "Comparison of your stored datasets"}
         </p>
       </header>
 

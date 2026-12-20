@@ -1,5 +1,5 @@
 "use client";
-import { ShieldCheck, Globe, Zap, BrainCircuit, UploadCloud, BarChart3, FileDown, Layers, CheckCircle2, ArrowRight } from "lucide-react";
+import { ShieldCheck, Globe, BrainCircuit, UploadCloud, BarChart3, FileDown, CheckCircle2, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

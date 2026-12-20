@@ -5,7 +5,11 @@ import { Globe, ChevronDown } from "lucide-react";
 declare global {
   interface Window {
     googleTranslateElementInit: () => void;
-    google: any;
+    google?: {
+      translate?: {
+        TranslateElement: new (options: { pageLanguage: string; includedLanguages: string; autoDisplay: boolean }, elementId: string) => object;
+      };
+    };
   }
 }
 
@@ -42,6 +46,7 @@ export const LanguageSwitcher = () => {
     };
 
     window.googleTranslateElementInit = () => {
+      if (!window.google?.translate) return;
       new window.google.translate.TranslateElement(
         {
           pageLanguage: "en",

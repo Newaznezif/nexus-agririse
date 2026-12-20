@@ -11,10 +11,8 @@ import { demoDatasets } from '@/data/demoDatasets';
 import { demoInsights } from '@/data/demoInsights';
 import { Dataset, Insight } from '@/types';
 import { 
-  BrainCircuit, 
   Globe, 
   ChevronRight, 
-  Activity,
   AlertCircle
 } from 'lucide-react';
 import { CountrySection } from '@/components/CountrySection';
@@ -143,6 +141,8 @@ export default function InsightsPage() {
       {/* ── EVIDENCE REPORT DATA ── read-only view of /api/report/insight-data */}
       <InsightReportPanel />
 
+      {isDemoMode && <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-900 dark:bg-violet-950 dark:text-violet-200">Demo workspace · Stored analyses are illustrative.</p>}
+
       {/* ── MAIN CONTENT (SIDEBAR + DASHBOARD) ── */}
       <div className="flex flex-col xl:flex-row gap-8 flex-1 min-h-0">
         
@@ -194,7 +194,7 @@ export default function InsightsPage() {
         </aside>
 
         {/* MAIN DASHBOARD VIEW */}
-        <main className="flex-1 min-w-0 pb-12">
+        <div className="flex-1 min-w-0 pb-12">
           {currentInsight && currentDataset ? (
             <CountrySection insight={currentInsight} dataset={currentDataset} />
           ) : (
@@ -214,7 +214,7 @@ export default function InsightsPage() {
               </button>
             </div>
           )}
-        </main>
+        </div>
 
       </div>
     </div>
