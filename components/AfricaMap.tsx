@@ -1,6 +1,7 @@
 "use client";
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { AfricaOutlineSvg } from './AfricaOutlineSvg';
 
 export const AfricaMap = () => {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -11,21 +12,21 @@ export const AfricaMap = () => {
       id: 'ethiopia',
       name: 'Ethiopia',
       color: '#10b981',
-      flag: 'https://flagcdn.com/w80/et.png',
+      flag: '🇪🇹',
       x: '80%', y: '40%'
     },
     {
       id: 'rwanda',
       name: 'Rwanda',
       color: '#3b82f6',
-      flag: 'https://flagcdn.com/w80/rw.png',
+      flag: '🇷🇼',
       x: '64%', y: '62%'
     },
     {
       id: 'car',
       name: 'Central African Republic',
       color: '#f59e0b',
-      flag: 'https://flagcdn.com/w80/cf.png',
+      flag: '🇨🇫',
       x: '53%', y: '42%'
 
 
@@ -47,12 +48,7 @@ export const AfricaMap = () => {
       {/* 2. DETAILED AFRICA MAP WITH BORDERS (Using a high-fidelity image or styled SVG) */}
       {/* For the hackathon "WOW" factor, we use a beautifully styled background map */}
       <div className="relative w-full h-full flex items-center justify-center select-none">
-        <img
-          src="https://upload.wikimedia.org/wikipedia/commons/6/66/Blank_Map-Africa.svg"
-          alt="Africa Borders"
-          className="w-full h-full object-contain opacity-30 dark:opacity-20 invert dark:invert-0 transition-opacity duration-700"
-          style={{ filter: 'drop-shadow(0 0 20px rgba(16, 185, 129, 0.2))' }}
-        />
+        <AfricaOutlineSvg className="pointer-events-none h-full w-full opacity-30 invert transition-opacity duration-700 dark:opacity-20 dark:invert-0 [&_svg]:h-full [&_svg]:w-full" />
 
         {/* Scanning Line */}
         <motion.div
@@ -81,19 +77,20 @@ export const AfricaMap = () => {
             />
 
             {/* Circled Flag */}
-            <motion.div
+            <motion.button
+              type="button"
+              aria-label={country.name}
+              onFocus={() => setHovered(country.name)}
+              onBlur={() => setHovered(null)}
+              onClick={() => setHovered(country.name)}
               whileHover={{ scale: 1.2, rotate: 5 }}
               className="relative w-12 h-12 rounded-full border-4 shadow-2xl overflow-hidden bg-white dark:bg-zinc-900 transition-all duration-300"
               style={{ borderColor: country.color }}
             >
-              <img
-                src={country.flag}
-                alt={country.name}
-                className="w-full h-full object-cover scale-110"
-              />
+              <span aria-hidden="true" className="flex h-full w-full items-center justify-center text-2xl">{country.flag}</span>
               {/* Overlay for premium look */}
               <div className="absolute inset-0 bg-gradient-to-tr from-black/20 to-transparent" />
-            </motion.div>
+            </motion.button>
 
             {/* Country Tooltip Label */}
             <motion.div

@@ -8,12 +8,15 @@ import { UploadCard } from '@/components/UploadCard';
 import { DatasetPreview } from '@/components/DatasetPreview';
 import { Upload, FileText, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useDemoMode } from '@/context/DemoModeContext';
+import Link from 'next/link';
 
 export default function UploadPage() {
   const { user, loading } = useAuth();
+  const { isDemoMode } = useDemoMode();
   const router = useRouter();
 
-  const [previewData, setPreviewData] = useState<any[] | null>(null);
+  const [previewData, setPreviewData] = useState<Record<string, unknown>[] | null>(null);
   const [previewColumns, setPreviewColumns] = useState<string[]>([]);
   const [previewFileName, setPreviewFileName] = useState<string>('');
 
@@ -23,7 +26,7 @@ export default function UploadPage() {
     }
   }, [user, loading, router]);
 
-  const handlePreviewReady = (data: any[], columns: string[], fileName: string) => {
+  const handlePreviewReady = (data: Record<string, unknown>[], columns: string[], fileName: string) => {
     setPreviewData(data);
     setPreviewColumns(columns);
     setPreviewFileName(fileName);
@@ -38,6 +41,13 @@ export default function UploadPage() {
 
   if (loading) return <div className="p-8 animate-pulse bg-gray-100 dark:bg-zinc-800 rounded-xl h-64"></div>;
   if (!user) return null;
+  if (isDemoMode) return (
+    <section className="max-w-xl rounded-xl border border-violet-200 bg-violet-50 p-6 text-violet-950 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">
+      <h1 className="text-xl font-semibold">Uploads are unavailable in demo mode</h1>
+      <p className="mt-2 text-sm">Demo data is read-only. Exit the demo and sign in to upload a dataset.</p>
+      <Link href="/dashboard" className="mt-4 inline-flex font-semibold underline">Return to overview</Link>
+    </section>
+  );
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">

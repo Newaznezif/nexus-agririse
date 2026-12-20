@@ -5,7 +5,11 @@ import { Globe, ChevronDown } from "lucide-react";
 declare global {
   interface Window {
     googleTranslateElementInit: () => void;
-    google: any;
+    google?: {
+      translate?: {
+        TranslateElement: new (options: { pageLanguage: string; includedLanguages: string; autoDisplay: boolean }, elementId: string) => object;
+      };
+    };
   }
 }
 
@@ -17,6 +21,17 @@ const languages = [
   { code: "sw", name: "Swahili", label: "SW" },
 ];
 
+function applyTranslationLanguage(langCode: string) {
+  const domain = window.location.hostname;
+  document.cookie = `googtrans=/en/${langCode}; path=/`;
+  document.cookie = `googtrans=/en/${langCode}; path=/; domain=.${domain}`;
+  const combo = document.querySelector<HTMLSelectElement>(".goog-te-combo");
+  if (combo) {
+    combo.value = langCode;
+    combo.dispatchEvent(new Event("change"));
+  }
+}
+
 export const LanguageSwitcher = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [currentLang, setCurrentLang] = useState("en");
@@ -25,12 +40,13 @@ export const LanguageSwitcher = () => {
     // 1. Initialize Hidden Widget
     const addScript = () => {
       const script = document.createElement("script");
-      script.src = "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
       script.async = true;
       document.body.appendChild(script);
     };
 
     window.googleTranslateElementInit = () => {
+      if (!window.google?.translate) return;
       new window.google.translate.TranslateElement(
         {
           pageLanguage: "en",
@@ -54,37 +70,16 @@ export const LanguageSwitcher = () => {
     };
 
     const savedLangCookie = getCookie("googtrans");
-    if (savedLangCookie) {
-      const lang = savedLangCookie.split("/").pop();
-      if (lang) setCurrentLang(lang);
-    } else {
-      const savedLangLocal = localStorage.getItem("language");
-      if (savedLangLocal) setCurrentLang(savedLangLocal);
-    }
-
-    // Aggressively force body top to 0
-    const forceBodyTop = () => {
-      document.body.style.top = "0px";
-      document.body.style.position = "static";
-    };
-
-    const interval = setInterval(forceBodyTop, 100);
-    return () => clearInterval(interval);
+    const lang = savedLangCookie?.split("/").pop() || localStorage.getItem("language");
+    const frame = requestAnimationFrame(() => {
+      if (lang && languages.some(item => item.code === lang)) setCurrentLang(lang);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   // 2. Custom Trigger Function
   const setLanguage = (langCode: string) => {
-    // Set persistence via cookie (Standard Google Translate requirement)
-    const domain = window.location.hostname;
-    document.cookie = `googtrans=/en/${langCode}; path=/`;
-    document.cookie = `googtrans=/en/${langCode}; path=/; domain=.${domain}`;
-    
-    // Select language in hidden widget
-    const googleCombo = document.querySelector(".goog-te-combo") as HTMLSelectElement;
-    if (googleCombo) {
-      googleCombo.value = langCode;
-      googleCombo.dispatchEvent(new Event("change"));
-    }
+    applyTranslationLanguage(langCode);
 
     setCurrentLang(langCode);
     localStorage.setItem("language", langCode);
@@ -101,12 +96,15 @@ export const LanguageSwitcher = () => {
   return (
     <div className="relative">
       <button
+        type="button"
+        aria-label="Select language"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gray-200 dark:border-zinc-800 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-900 transition-all active:scale-95"
+        className="flex h-11 items-center gap-1.5 rounded-full border border-gray-200 px-3 text-sm font-semibold text-gray-700 transition-all hover:bg-gray-50 dark:border-zinc-800 dark:text-gray-300 dark:hover:bg-zinc-900"
       >
         <Globe size={16} className="text-emerald-600 dark:text-emerald-400" />
-        <span>{languages.find((l) => l.code === currentLang)?.label}</span>
-        <ChevronDown size={14} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+        <span className="hidden sm:inline">{languages.find((l) => l.code === currentLang)?.label}</span>
+        <ChevronDown size={14} className={`hidden transition-transform duration-200 sm:inline ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
       {isOpen && (

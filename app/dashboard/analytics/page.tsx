@@ -111,7 +111,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Datasets</p>
-              <p className="text-3xl font-black text-gray-900 dark:text-white">{isDemoMode ? '14.2K' : totalVolume}</p>
+              <p className="text-3xl font-black text-gray-900 dark:text-white">{totalVolume}</p>
             </div>
           </div>
         </div>
@@ -122,7 +122,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Insights Generated</p>
-              <p className="text-3xl font-black text-gray-900 dark:text-white">{isDemoMode ? '12,400' : insightsCount}</p>
+              <p className="text-3xl font-black text-gray-900 dark:text-white">{insightsCount}</p>
             </div>
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Low Risk Ratio</p>
-              <p className="text-3xl font-black text-gray-900 dark:text-white">{isDemoMode ? '89%' : `${successRate}%`}</p>
+              <p className="text-3xl font-black text-gray-900 dark:text-white">{insightsCount ? `${successRate}%` : '—'}</p>
             </div>
           </div>
         </div>
@@ -150,7 +150,7 @@ export default function AnalyticsPage() {
       </section>
 
       <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-6 rounded-2xl border border-dashed border-emerald-200 dark:border-emerald-800/50 text-center text-sm font-medium text-emerald-700 dark:text-emerald-400">
-        Advanced predictive modeling and seasonal forecasting components are actively gathering historical data for future releases.
+        Predictive modelling and seasonal forecasting are not currently available in this view.
       </div>
     </div>
   );

@@ -1,15 +1,19 @@
 "use client";
-import React from 'react';
+import React, { useState } from 'react';
 import { Mail, Phone, MapPin, Send } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/Button';
 import { Footer } from '@/components/Footer';
 
 export default function ContactPage() {
+  const [draftOpened, setDraftOpened] = useState(false);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Logic for form submission would go here
-    alert("Message sent! Our team will get back to you shortly.");
+    const form = new FormData(e.currentTarget as HTMLFormElement);
+    const subject = String(form.get('subject') || 'General Inquiry');
+    const body = String(form.get('message')) + '\n\nFrom ' + String(form.get('name')) + ' (' + String(form.get('email')) + ')';
+    window.location.href = `mailto:arusha@agririse.africa?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setDraftOpened(true);
   };
 
   return (
@@ -79,8 +83,9 @@ export default function ContactPage() {
             <form onSubmit={handleSubmit} className="relative z-10 space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Full Name</label>
+                  <label htmlFor="contact-name" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Full Name</label>
                   <input 
+                    id="contact-name" name="name"
                     required
                     type="text" 
                     placeholder="Enter your name" 
@@ -88,8 +93,9 @@ export default function ContactPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Email Address</label>
+                  <label htmlFor="contact-email" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Email Address</label>
                   <input 
+                    id="contact-email" name="email"
                     required
                     type="email" 
                     placeholder="name@company.com" 
@@ -99,8 +105,8 @@ export default function ContactPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Subject</label>
-                <select className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white appearance-none cursor-pointer">
+                <label htmlFor="contact-subject" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Subject</label>
+                <select id="contact-subject" name="subject" className="w-full bg-zinc-950/50 border border-zinc-800 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all text-white cursor-pointer">
                   <option>General Inquiry</option>
                   <option>Partnership Request</option>
                   <option>Technical Support</option>
@@ -109,8 +115,9 @@ export default function ContactPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Your Message</label>
+                <label htmlFor="contact-message" className="text-sm font-semibold text-emerald-500 uppercase tracking-wider ml-1">Your Message</label>
                 <textarea 
+                  id="contact-message" name="message"
                   required
                   rows={5}
                   placeholder="Tell us about your agribusiness needs..." 
@@ -120,10 +127,12 @@ export default function ContactPage() {
 
               <div className="pt-4">
                 <Button 
-                  label="Send Message" 
+                  type="submit" label="Open email draft"
                   className="w-full md:w-auto px-12 py-5 text-lg font-bold rounded-2xl shadow-xl shadow-emerald-500/20"
                 />
               </div>
+              <p className="text-sm text-zinc-400">Your email application will open with the message. Send it there to contact the team.</p>
+              {draftOpened && <p role="status" className="text-sm text-emerald-300">If your email application did not open, email arusha@agririse.africa directly.</p>}
             </form>
           </motion.div>
         </div>

@@ -6,13 +6,13 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex w-full">
+    <div className="flex min-w-0 w-full flex-col lg:flex-row">
       <Sidebar />
-      <div className="flex-1 bg-zinc-50 dark:bg-black p-4 md:p-8 min-h-[calc(100vh-3.5rem)] overflow-auto">
-        <div className="max-w-7xl mx-auto">
+      <main className="min-w-0 flex-1 bg-slate-50 p-4 dark:bg-black sm:p-6 xl:p-8 min-h-[calc(100dvh-4rem)]">
+        <div className="mx-auto max-w-7xl min-w-0">
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

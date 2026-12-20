@@ -58,7 +58,7 @@ export default function TestimonialPage() {
             
             <div className="prose prose-lg dark:prose-invert text-gray-600 dark:text-gray-400 max-w-none text-lg leading-relaxed space-y-6">
               <p>
-                As a Tanzanian educator and Fulbright Alumnus, I've witnessed firsthand how technology transforms communities. Nexus AgriRise takes this to the next level by turning complex agricultural data into actionable intelligence.
+                As a Tanzanian educator and Fulbright Alumnus, I&apos;ve witnessed firsthand how technology transforms communities. Nexus AgriRise takes this to the next level by turning complex agricultural data into actionable intelligence.
               </p>
               <p>
                 Their predictive insights do more than optimize agribusiness—they empower local farmers and foster an inclusive digital economy where our youth can truly thrive.
@@ -66,7 +66,7 @@ export default function TestimonialPage() {
               
               <blockquote className="relative p-8 mt-10 bg-emerald-50 dark:bg-emerald-900/10 rounded-2xl border-l-4 border-emerald-500 shadow-sm">
                 <p className="text-xl italic text-gray-900 dark:text-gray-200 font-medium leading-relaxed relative z-10">
-                  "Nexus AgriRise is a testament to the power of technology to transform lives. Their commitment to data-driven empowerment aligns perfectly with my passion for youth development and educational innovation. This platform is truly driving the future of Africa."
+                  &ldquo;Nexus AgriRise is a testament to the power of technology to transform lives. Their commitment to data-driven empowerment aligns perfectly with my passion for youth development and educational innovation. This platform is truly driving the future of Africa.&rdquo;
                 </p>
               </blockquote>
             </div>

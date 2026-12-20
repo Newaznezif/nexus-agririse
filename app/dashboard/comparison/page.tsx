@@ -27,8 +27,6 @@ export default function ComparisonPage() {
   const { isDemoMode } = useDemoMode();
   const router = useRouter();
 
-  const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [insights, setInsights] = useState<Insight[]>([]);
   const [countryDataList, setCountryDataList] = useState<CountryData[]>([]);
   const [comparisonRows, setComparisonRows] = useState<ComparisonRow[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityGap[]>([]);
@@ -55,17 +53,14 @@ export default function ComparisonPage() {
         ins = insResult.data || [];
       }
 
-      setDatasets(ds);
-      setInsights(ins);
-
       const countryData = compareCountries(ds, ins);
       const rows = buildComparisonRows(countryData);
-      const opps = identifyOpportunities(countryData);
+      const opps = identifyOpportunities(countryData, isDemoMode);
 
       setCountryDataList(countryData);
       setComparisonRows(rows);
       setOpportunities(opps);
-    } catch (err: any) {
+    } catch {
       setError("Failed to load regional intelligence data.");
     } finally {
       setFetching(false);
@@ -76,7 +71,9 @@ export default function ComparisonPage() {
     if (!loading && !user) {
       router.push("/login");
     } else if (user) {
-      fetchData();
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) void fetchData(); });
+      return () => { cancelled = true; };
     }
   }, [user, loading, router, fetchData]);
 
@@ -104,7 +101,7 @@ export default function ComparisonPage() {
           Cross-Border Intelligence Dashboard
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Regional agribusiness market comparison across African economies
+          {isDemoMode ? "Illustrative demo data" : "Comparison of your stored datasets"}
         </p>
       </header>
 
@@ -138,6 +135,10 @@ export default function ComparisonPage() {
       {/* SECTION 5: OPPORTUNITY GAP ANALYSIS */}
       <section>
         <h2 className="text-xl font-semibold mb-4">Opportunity Gap Analysis</h2>
+        <p className="mb-4 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
+          {isDemoMode ? 'Demo examples are illustrative. ' : ''}
+          Suggestions use risk classifications and require independent price, supply and trade verification.
+        </p>
         {opportunities.length === 0 ? (
           <div className="bg-white dark:bg-zinc-900 p-8 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-center text-sm text-gray-500">
             Not enough regional datasets available for comparison.

@@ -1,5 +1,5 @@
 "use client";
-import { ShieldCheck, Globe, Zap, BrainCircuit, UploadCloud, BarChart3, FileDown, Layers, CheckCircle2, ArrowRight } from "lucide-react";
+import { ShieldCheck, Globe, BrainCircuit, UploadCloud, BarChart3, FileDown, CheckCircle2, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -252,7 +252,7 @@ export default function ServicesPage() {
                 </span>
               </h2>
               <p className="text-lg text-gray-500 dark:text-gray-400 leading-relaxed mb-8">
-                Not ready to upload real data? Enable Demo Mode in the dashboard with a single toggle. You'll instantly get access to pre-loaded, investor-grade African agribusiness intelligence data — no API keys, no sign-in, no uploads required.
+                Not ready to upload real data? Enable Demo Mode in the dashboard with a single toggle. You&apos;ll get access to pre-loaded illustrative agribusiness data without an account.
               </p>
               <div className="space-y-3 mb-8">
                 {[

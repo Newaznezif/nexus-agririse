@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSupabase } from '@/lib/supabaseClient';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -19,10 +19,11 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(isSupabaseConfigured);
   const router = useRouter();
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const checkSession = async () => {
       const { data: { session } } = await getSupabase().auth.getSession();
       if (session) {
@@ -57,6 +58,11 @@ export default function SignupPage() {
       return;
     }
 
+    if (!isSupabaseConfigured()) {
+      setError('Account creation is unavailable because authentication is not configured.');
+      setLoading(false);
+      return;
+    }
     const { error: authError } = await getSupabase().auth.signUp({ email, password });
 
     if (authError) {
@@ -187,10 +193,12 @@ export default function SignupPage() {
 
           <form onSubmit={handleSignup} className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="signup-email" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 Email address
               </label>
               <input
+                id="signup-email"
+                  required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -201,11 +209,13 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="signup-password" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 Password
               </label>
               <div className="relative">
                 <input
+                  id="signup-password"
+                    required
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -215,6 +225,7 @@ export default function SignupPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
                 >
@@ -233,11 +244,13 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="signup-confirm" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 Confirm password
               </label>
               <div className="relative">
                 <input
+                  id="signup-confirm"
+                    required
                   type={showConfirmPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -253,6 +266,7 @@ export default function SignupPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
                 >

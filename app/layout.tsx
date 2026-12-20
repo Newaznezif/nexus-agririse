@@ -24,10 +24,11 @@ export default function RootLayout({
         <DemoModeProvider>
           <Toaster position="top-right" />
           <AuthProvider>
+            <a href="#page-content" className="skip-link">Skip to content</a>
             <Navbar />
-            <main className="flex-1">
+            <div id="page-content" tabIndex={-1} className="flex-1 min-w-0">
               {children}
-            </main>
+            </div>
             <ChatAssistant />
           </AuthProvider>
         </DemoModeProvider>

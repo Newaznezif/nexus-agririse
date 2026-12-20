@@ -1,178 +1,133 @@
 "use client";
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
-import { useState, useEffect, useRef, useCallback } from 'react';
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
-  LayoutDashboard, Upload, BrainCircuit, BarChart3,
-  Settings, Globe2, LogOut, Leaf, CloudRain, 
-  TrendingUp, Map, History, ShieldAlert, Database,
-  Menu, X
-} from 'lucide-react';
+  LayoutDashboard, Upload, BrainCircuit, BarChart3, Settings, Globe2, LogOut,
+  CloudRain, TrendingUp, Map, History, ShieldAlert, Database, Menu, X
+} from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useDemoMode } from "@/context/DemoModeContext";
 
-export const Sidebar = () => {
+const groups = [
+  { label: "Workspace", items: [
+    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Upload dataset", href: "/dashboard/upload", icon: Upload },
+    { label: "AI insights", href: "/dashboard/insights", icon: BrainCircuit },
+    { label: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+    { label: "Cross-border intel", href: "/dashboard/comparison", icon: Globe2 },
+  ] },
+  { label: "Intelligence", items: [
+    { label: "Climate monitor", href: "/dashboard/climate", icon: CloudRain },
+    { label: "Market intelligence", href: "/dashboard/forecasts", icon: TrendingUp },
+    { label: "Geospatial layers", href: "/dashboard/map", icon: Map },
+    { label: "Data sources", href: "/dashboard/sources", icon: Database },
+  ] },
+  { label: "System", items: [
+    { label: "Audit history", href: "/dashboard/audit", icon: History, planned: true },
+    { label: "Security alerts", href: "/dashboard/security", icon: ShieldAlert, planned: true },
+    { label: "Settings", href: "/dashboard/settings", icon: Settings },
+  ] },
+];
+
+export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout } = useAuth();
-  
-  const [isOpen, setIsOpen] = useState(false);
-  
-  // RESIZABLE LOGIC
-  const [width, setWidth] = useState(320); // Enlarged default
-  const isResizing = useRef(false);
-
-  const startResizing = useCallback(() => {
-    isResizing.current = true;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  }, []);
-
-  const stopResizing = useCallback(() => {
-    isResizing.current = false;
-    document.body.style.cursor = 'default';
-    document.body.style.userSelect = 'auto';
-  }, []);
-
-  const resize = useCallback((e: MouseEvent) => {
-    if (!isResizing.current) return;
-    const newWidth = e.clientX;
-    if (newWidth > 280 && newWidth < 500) {
-      setWidth(newWidth);
-    }
-  }, []);
+  const { isDemoMode, toggleDemoMode } = useDemoMode();
+  const [open, setOpen] = useState(false);
+  const [width, setWidth] = useState(248);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    window.addEventListener('mousemove', resize);
-    window.addEventListener('mouseup', stopResizing);
-    return () => {
-      window.removeEventListener('mousemove', resize);
-      window.removeEventListener('mouseup', stopResizing);
-    };
-  }, [resize, stopResizing]);
-
-  // Close sidebar on route change on mobile
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) el.showModal();
+    if (!open && el.open) el.close();
+  }, [open]);
   useEffect(() => {
-    setIsOpen(false);
-  }, [pathname]);
+    const closeOnHistory = () => setOpen(false);
+    window.addEventListener("popstate", closeOnHistory);
+    return () => window.removeEventListener("popstate", closeOnHistory);
+  }, []);
 
-  const menuItems = [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, category: 'Main' },
-    { name: 'Upload Dataset', href: '/dashboard/upload', icon: Upload, category: 'Main' },
-    { name: 'AI Insights', href: '/dashboard/insights', icon: BrainCircuit, category: 'Main' },
-    { name: 'Cross-Border Intel', href: '/dashboard/comparison', icon: Globe2, category: 'Main' },
-    { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3, category: 'Main' },
-    
-    { name: 'Climate Monitor', href: '/dashboard/climate', icon: CloudRain, category: 'Intelligence' },
-    { name: 'Market Intelligence', href: '/dashboard/forecasts', icon: TrendingUp, category: 'Intelligence' },
-    { name: 'Geospatial Layers', href: '/dashboard/map', icon: Map, category: 'Intelligence' },
-    { name: 'Data Sources', href: '/dashboard/sources', icon: Database, category: 'Intelligence' },
-    
-    { name: 'Audit History', href: '/dashboard/audit', icon: History, category: 'System' },
-    { name: 'Security Alerts', href: '/dashboard/security', icon: ShieldAlert, category: 'System' },
-    { name: 'Settings', href: '/dashboard/settings', icon: Settings, category: 'System' },
-  ];
+  const navigation = (
+    <nav aria-label="Workspace navigation" className="flex-1 space-y-5 overflow-y-auto p-3">
+      {groups.map(group => (
+        <div key={group.label}>
+          <p className="px-3 pb-2 text-xs font-semibold tracking-wide text-slate-500 dark:text-zinc-400">{group.label}</p>
+          <div className="space-y-0.5">
+            {group.items.map(item => {
+              const active = pathname === item.href;
+              const Icon = item.icon;
+              return (
+                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+                  onClick={() => setOpen(false)} className={active ? "workspace-link is-current" : "workspace-link"}>
+                  <Icon size={19} aria-hidden="true" className="shrink-0" />
+                  <span className="min-w-0 flex-1">{item.label}</span>
+                  {"planned" in item && <span className="text-[10px] font-medium text-slate-500 dark:text-zinc-400">Planned</span>}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+
+  const account = (
+    <div className="border-t border-slate-200 p-4 dark:border-zinc-800">
+      {user && <p className="mb-2 truncate text-sm font-medium text-slate-700 dark:text-zinc-300">{isDemoMode ? "Demo workspace" : user.email}</p>}
+      <button type="button" onClick={async () => {
+        setOpen(false);
+        if (isDemoMode) toggleDemoMode();
+        else await logout();
+        router.push("/login");
+      }} className="workspace-link w-full text-left">
+        <LogOut size={18} aria-hidden="true" /> {isDemoMode ? "Exit demo" : "Sign out"}
+      </button>
+    </div>
+  );
 
   return (
     <>
-      {/* Mobile Toggle Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-[60] lg:hidden w-14 h-14 bg-emerald-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all"
-      >
-        {isOpen ? <X size={28} /> : <Menu size={28} />}
-      </button>
-
-      {/* Mobile Overlay */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[50] lg:hidden"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      <aside 
-        style={{ width: `${width}px` }}
-        className={`
-          fixed inset-y-0 left-0 z-[55] lg:relative lg:flex flex-col 
-          bg-white dark:bg-zinc-950 border-r border-gray-200 dark:border-zinc-800 
-          min-h-screen lg:min-h-[calc(100vh-3.5rem)] shrink-0 
-          transition-transform duration-300 lg:transition-none 
-          ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-          group/sidebar
-        `}
-      >
-        {/* Brand */}
-        <div className="p-8 border-b border-gray-100 dark:border-zinc-800 flex-shrink-0">
-          <div className="flex items-center gap-3 mb-2 overflow-hidden">
-            <div className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-emerald-600/20">
-              <Leaf size={20} className="text-white" />
-            </div>
-            <h2 className="font-black text-2xl text-gray-900 dark:text-white truncate tracking-tighter">Nexus AgriRise</h2>
-          </div>
-          <p className="text-sm font-bold text-gray-400 uppercase tracking-widest ml-14 truncate">AI Intelligence Platform</p>
-        </div>
-
-        {/* Nav */}
-        <nav className="flex-1 p-6 space-y-10 overflow-y-auto custom-scrollbar">
-          {['Main', 'Intelligence', 'System'].map(category => (
-            <div key={category} className="space-y-2">
-              <p className="text-sm font-black text-gray-400 dark:text-zinc-600 uppercase tracking-[0.2em] px-4 mb-5">
-                {category}
-              </p>
-              {menuItems.filter(item => item.category === category).map((item) => {
-                const isActive = pathname === item.href;
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`flex items-center gap-4 px-4 py-3.5 rounded-2xl text-lg transition-all duration-200 group/item ${
-                      isActive
-                        ? 'bg-emerald-600 text-white font-bold shadow-xl shadow-emerald-600/30 scale-[1.02]'
-                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-zinc-900 hover:text-gray-900 dark:hover:text-white font-semibold'
-                    }`}
-                  >
-                    <Icon size={22} className={`${isActive ? 'text-white' : 'text-gray-400 dark:text-zinc-600 group-hover/item:text-emerald-500'} transition-colors flex-shrink-0`} />
-                    <span className="truncate">{item.name}</span>
-                    {isActive && (
-                      <div className="ml-auto w-2 h-6 rounded-full bg-white/40" />
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-
-        {/* User Info & Footer */}
-        <div className="p-6 bg-gray-50 dark:bg-zinc-900/50 border-t border-gray-100 dark:border-zinc-800 flex-shrink-0">
-          {user && (
-            <div className="mb-5 px-4 py-4 bg-white dark:bg-zinc-900 rounded-[1.5rem] border border-gray-200 dark:border-zinc-800 shadow-sm overflow-hidden">
-              <div className="flex items-center gap-4 mb-1">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 font-black text-lg">
-                  {user.email?.[0].toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-base font-black text-gray-900 dark:text-white truncate">{user.email?.split('@')[0]}</p>
-                  <p className="text-sm text-emerald-600 dark:text-emerald-500 font-bold uppercase tracking-wider">Authorized</p>
-                </div>
-              </div>
-            </div>
-          )}
-          <button
-            onClick={logout}
-            className="w-full flex items-center gap-4 px-5 py-5 rounded-2xl text-base font-black uppercase tracking-widest text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 transition-all border border-transparent hover:border-red-200 dark:hover:border-red-900/30"
-          >
-            <LogOut size={22} />
-            Sign Out
-          </button>
-        </div>
-
-        {/* ── RESIZE HANDLE ── */}
-        <div
-          onMouseDown={startResizing}
-          className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-emerald-500/50 active:bg-emerald-500 transition-colors z-50 group-hover/sidebar:opacity-100 opacity-0 hidden lg:block"
-        />
+      <div className="sticky top-16 z-30 flex w-full items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 dark:border-zinc-800 dark:bg-zinc-950 lg:hidden">
+        <button ref={trigger} type="button" className="icon-control" aria-label="Open workspace navigation"
+          aria-expanded={open} aria-controls="workspace-dialog" onClick={() => setOpen(true)}><Menu size={21} /></button>
+        <span className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Workspace navigation</span>
+      </div>
+      <aside style={{ width }} className="sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 flex-col border-r border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:flex">
+        {navigation}
+        {account}
+        <div role="separator" aria-label="Resize workspace navigation" aria-orientation="vertical"
+          aria-valuemin={220} aria-valuemax={360} aria-valuenow={width} tabIndex={0}
+          className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none hover:bg-emerald-500/30 focus-visible:bg-emerald-500/40"
+          onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={e => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              setWidth(Math.max(220, Math.min(360, e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left)));
+            }
+          }}
+          onKeyDown={e => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault();
+              setWidth(w => Math.max(220, Math.min(360, w + (e.key === "ArrowRight" ? 16 : -16))));
+            }
+          }} />
       </aside>
+      <dialog ref={dialog} id="workspace-dialog" aria-label="Workspace navigation"
+        onClose={() => { setOpen(false); trigger.current?.focus(); }}
+        onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}
+        className="workspace-dialog bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="flex items-center justify-between border-b border-slate-200 p-4 dark:border-zinc-800">
+          <span className="font-semibold">Workspace</span>
+          <button type="button" aria-label="Close workspace navigation" className="icon-control" onClick={() => setOpen(false)}><X size={20} /></button>
+        </div>
+        {navigation}
+        {account}
+      </dialog>
     </>
   );
-};
+}
