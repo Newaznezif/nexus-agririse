@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:climate": "node --test tests/climateIndices.test.mjs",
     "test:vegetation": "node --test tests/vegetationMath.test.mjs tests/vegetationSpatialMath.test.mjs tests/modisReliability.test.mjs tests/vegetationPersistence.test.mjs tests/vegetationCsv.test.mjs tests/vegetationMonitoring.test.mjs",
     "check:data": "node scripts/check-data-routes.mjs",
     "show:data": "node scripts/show-live-sample.mjs",

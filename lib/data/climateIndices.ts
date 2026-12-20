@@ -77,8 +77,14 @@ function daysInMonth(key: string): number {
 
 function aggregateMonthlyHydroclimate(daily: DailyWeatherPoint[]): Map<string, MonthlyTotal> {
   const totals = new Map<string, MonthlyTotal>();
+  // Duplicate dates cannot count as additional coverage. Withhold ambiguous days.
+  const counts = new Map<string, number>();
+  for (const point of daily) counts.set(point.date, (counts.get(point.date) ?? 0) + 1);
   for (const point of daily) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(point.date)) continue;
+    const parsed = Date.parse(`${point.date}T00:00:00Z`);
+    if (point.isForecast || counts.get(point.date) !== 1 || !Number.isFinite(parsed)
+      || isoDate(new Date(parsed)) !== point.date) continue;
     const key = point.date.slice(0, 7);
     const total = totals.get(key) ?? {
       precipitationMm: 0,
@@ -372,23 +378,42 @@ export function computeSpei(
   return SCALES.map((scaleMonths) => calculateSpeiScale(monthly, targetMonth, scaleMonths));
 }
 
+/** Split the archive request into non-overlapping calendar-year ranges. */
+export function climateArchiveRanges(end: string): { start: string; end: string }[] {
+  const finalYear = Number(end.slice(0, 4));
+  const ranges: { start: string; end: string }[] = [];
+  for (let year = 1990; year <= finalYear; year += 10) {
+    const lastYear = Math.min(year + 9, finalYear);
+    ranges.push({
+      start: `${year}-01-01`,
+      end: lastYear === finalYear ? end : `${lastYear}-12-31`,
+    });
+  }
+  return ranges;
+}
+
 export async function getClimateIndices(
   location: LocationRef,
   now = new Date(),
 ): Promise<ConnectorResult<ClimateIndices>> {
   const observedThrough = lastCompleteMonthEnd(now);
-  const history = await getHydroclimateHistory({
-    location,
-    start: '1990-01-01',
-    end: observedThrough,
-  });
-  if (!history.ok) return history;
+  // Each range is independently cached by the provider connector.
+  // A failed range must not be treated as a complete historical baseline.
+  const histories = await Promise.all(climateArchiveRanges(observedThrough).map((range) =>
+    getHydroclimateHistory({ location, ...range }),
+  ));
+  const failure = histories.find((history) => !history.ok);
+  if (failure && !failure.ok) return failure;
+  const successful = histories.filter((history) => history.ok);
+  if (successful.length === 0) throw new Error('No climate archive ranges requested');
+  const daily = successful.flatMap((history) => history.data.daily);
 
   const targetMonth = observedThrough.slice(0, 7);
-  const scales = computeSpi(history.data.daily, targetMonth);
-  const spei = computeSpei(history.data.daily, targetMonth);
+  const scales = computeSpi(daily, targetMonth);
+  const spei = computeSpei(daily, targetMonth);
   const provenance: Provenance = {
-    ...history.provenance,
+    ...successful[successful.length - 1].provenance,
+    servedFromCache: successful.every((history) => history.provenance.servedFromCache),
     observedAt: observedThrough,
     valueKind: 'estimated',
     units: 'standard deviations',
