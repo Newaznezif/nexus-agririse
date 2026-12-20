@@ -31,11 +31,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let mounted = true;
 
     const getSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!mounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (!mounted) return;
+        setSession(error ? null : session);
+        setUser(error ? null : session?.user ?? null);
+      } catch {
+        if (!mounted) return;
+        setSession(null);
+        setUser(null);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     };
 
     getSession();
@@ -57,7 +64,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     if (!configured) return;
-    await getSupabase().auth.signOut();
+    const { error } = await getSupabase().auth.signOut();
+    if (error) throw error;
   };
 
   // Demo mode has no session, but the placeholder still has to satisfy `User`. Declaring it

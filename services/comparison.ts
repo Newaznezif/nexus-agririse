@@ -25,12 +25,17 @@ export interface OpportunityGap {
   suggestedAction: string;
 }
 
-const SUPPORTED_COUNTRIES = ['Ethiopia', 'Rwanda', 'Central African Republic'];
-
 export function compareCountries(datasets: Dataset[], insights: Insight[]): CountryData[] {
-  return SUPPORTED_COUNTRIES.map((country) => {
+  const names = new Map<string, string>();
+  for (const dataset of datasets) {
+    const country = dataset.country?.trim();
+    if (country && !['global', 'unspecified'].includes(country.toLowerCase())) {
+      names.set(country.toLowerCase(), names.get(country.toLowerCase()) ?? country);
+    }
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b)).map((country) => {
     const countryDatasets = datasets.filter(
-      (d) => d.country?.toLowerCase() === country.toLowerCase()
+      (d) => d.country?.trim().toLowerCase() === country.toLowerCase()
     );
     const countryInsights = insights.filter((ins) =>
       countryDatasets.some((d) => d.id === ins.dataset_id)
@@ -82,48 +87,14 @@ export function buildComparisonRows(countryDataList: CountryData[]): ComparisonR
   return rows;
 }
 
-export function identifyOpportunities(countryDataList: CountryData[], allowDemoExamples = false): OpportunityGap[] {
-  const opportunities: OpportunityGap[] = [];
-
-  const withData = countryDataList.filter((c) => c.insights.length > 0);
-  const lowRisk = withData.filter((c) => c.riskLevel === 'Low');
-  const highRisk = withData.filter((c) => c.riskLevel === 'High' || c.riskLevel === 'Medium');
-
-  // Generate cross-country opportunities
-  for (const low of lowRisk) {
-    for (const high of highRisk) {
-      opportunities.push({
-        title: `Export Opportunity: ${low.country} → ${high.country}`,
-        countries: `${low.country} & ${high.country}`,
-        tradePotential: 'High',
-        suggestedAction: `${low.country} (low risk) can supply to ${high.country} (${high.riskLevel} risk market). Consider bilateral trade agreements to capitalize on market asymmetry.`,
-      });
-    }
-  }
-
-  // Add static seed insights for demo if no real data yet
-  if (opportunities.length === 0 && allowDemoExamples) {
-    opportunities.push(
-      {
-        title: 'Rwanda Maize Supply Gap',
-        countries: 'Rwanda & Ethiopia',
-        tradePotential: 'High',
-        suggestedAction: 'Rwanda shows rising bean demand while Ethiopia has supply surplus. Facilitate cross-border grain trade corridors.',
-      },
-      {
-        title: 'CAR Processing Opportunity',
-        countries: 'Central African Republic',
-        tradePotential: 'Medium',
-        suggestedAction: 'CAR presents low competition in maize processing. First-mover advantage available for agro-processing investors.',
-      },
-      {
-        title: 'East Africa Price Arbitrage',
-        countries: 'Ethiopia & Rwanda',
-        tradePotential: 'High',
-        suggestedAction: 'Significant price differences detected between Ethiopian and Rwandan markets. Arbitrage opportunities exist for commodity traders.',
-      }
-    );
-  }
-
-  return opportunities;
+export function identifyOpportunities(countryDataList: CountryData[]): OpportunityGap[] {
+  const withData = countryDataList.filter(c => c.insights.length > 0);
+  const lowRisk = withData.filter(c => c.riskLevel === 'Low');
+  const higherRisk = withData.filter(c => c.riskLevel === 'High' || c.riskLevel === 'Medium');
+  return lowRisk.flatMap(low => higherRisk.map(high => ({
+    title: `Risk classification comparison: ${low.country} and ${high.country}`,
+    countries: `${low.country} & ${high.country}`,
+    tradePotential: 'Unassessed',
+    suggestedAction: `${low.country} is classified Low and ${high.country} is classified ${high.riskLevel}. Review the underlying datasets before assessing trade potential.`,
+  })));
 }

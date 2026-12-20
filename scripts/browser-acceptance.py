@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 import tempfile
@@ -17,7 +18,7 @@ if windows_browsers.exists():
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(windows_browsers))
 base = "http://127.0.0.1:3197"
 public = ["/", "/about", "/services", "/pricing", "/contact", "/testimonial", "/login", "/signup"]
-workspace = ["/dashboard", "/dashboard/climate", "/dashboard/map", "/dashboard/forecasts", "/dashboard/analytics", "/dashboard/comparison", "/dashboard/insights", "/dashboard/upload", "/dashboard/sources", "/dashboard/audit", "/dashboard/security", "/dashboard/settings"]
+workspace = ["/dashboard", "/dashboard/climate", "/dashboard/map", "/dashboard/forecasts", "/dashboard/market", "/dashboard/analytics", "/dashboard/comparison", "/dashboard/insights", "/dashboard/upload", "/dashboard/sources", "/dashboard/audit", "/dashboard/security", "/dashboard/settings"]
 sizes = [(1440,900),(1920,1080),(1024,768),(768,1024),(375,812),(430,932)]
 shots = out / "viewport-shots"
 shots.mkdir(exist_ok=True)
@@ -114,7 +115,7 @@ with open(out / "browser-server.log","w",encoding="utf-8") as log:
                     report["actions"].append({"name":route,"result":"failed","detail":str(exc)[:350]})
             page.goto(base+"/login", wait_until="domcontentloaded")
             action("enter demo workspace", lambda: (page.get_by_role("button",name="Demo Mode",exact=True).click(timeout=10000),page.wait_for_url("**/dashboard",timeout=15000)))
-            labels = ["Overview","Climate monitor","Geospatial layers","Market intelligence","Analytics","Cross-border intel","AI insights","Upload dataset","Data sources","Audit history","Security alerts","Settings"]
+            labels = ["Overview","Climate monitor","Geospatial layers","Weather forecasts","Market intelligence","Analytics","Cross-border intel","AI insights","Upload dataset","Data sources","Audit history","Security alerts","Settings"]
             for route,label in zip(workspace,labels):
                 try:
                     if not page.url.split("?")[0].endswith(route):
@@ -128,6 +129,8 @@ with open(out / "browser-server.log","w",encoding="utf-8") as log:
                         action("climate coordinate fields",lambda: (page.get_by_label("Latitude",exact=True).fill("9.02"),page.get_by_label("Longitude",exact=True).fill("38.75")))
                         action("climate source tabs",lambda: (page.get_by_role("button",name="All sources",exact=False).first.click(),page.get_by_role("button",name="Core sources",exact=False).first.click()))
                     if route == "/dashboard/forecasts":
+                        action("weather forecast view",lambda: page.get_by_role("heading",name="Weather forecasts").wait_for())
+                    if route == "/dashboard/market":
                         action("market commodity maize",lambda: page.get_by_role("button",name="Maize",exact=True).click(timeout=4000))
                         action("market observation period",lambda: page.get_by_label("Observation period").select_option("12"))
                         action("market region and market controls",lambda: (page.get_by_label("Region",exact=True).select_option(index=0),page.get_by_label("Market",exact=True).select_option(index=0)))
@@ -148,7 +151,7 @@ with open(out / "browser-server.log","w",encoding="utf-8") as log:
                         action("insights region selection",lambda: page.get_by_role("button",name="Rwanda",exact=True).click())
                         action("report scope selection",lambda: page.get_by_role("button",name="National",exact=True).click())
                     if route == "/dashboard/settings":
-                        action("settings cache notice",lambda: (page.get_by_role("button",name="Clear cache").click(),page.get_by_role("status").filter(has_text="Local dashboard cache cleared").wait_for()))
+                        action("settings cache notice",lambda: (page.get_by_role("button",name="Clear cache").click(),page.get_by_role("status").filter(has_text=re.compile("Local dashboard cache cleared|No saved dashboard cache")).wait_for()))
                     if route in ("/dashboard/analytics","/dashboard/comparison"):
                         action(route+" chart hover if rendered",lambda: page.locator(".recharts-wrapper:visible").first.hover(timeout=3500))
                     if route == "/dashboard/sources":
@@ -174,7 +177,7 @@ with open(out / "browser-server.log","w",encoding="utf-8") as log:
             # Keep the existing demo session in the same tab; a fresh tab has no demo context.
             page.route("**/api/data/markets?*",market_fixture)
             page.locator("aside").get_by_role("link",name="Market intelligence").first.click()
-            page.wait_for_url("**/dashboard/forecasts")
+            page.wait_for_url("**/dashboard/market")
             action("fixture market chart and geography",lambda: (
                 page.get_by_role("button",name="Maize",exact=True).click(),
                 page.get_by_label("Region",exact=True).select_option("Region A",timeout=15000),

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Upload, BrainCircuit, BarChart3, Settings, Globe2, LogOut,
-  CloudRain, TrendingUp, Map, History, ShieldAlert, Database, Menu, X
+  CloudRain, CloudSun, TrendingUp, Map, History, ShieldAlert, Database, Menu, X
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useDemoMode } from "@/context/DemoModeContext";
@@ -20,7 +20,8 @@ const groups = [
   ] },
   { label: "Intelligence", items: [
     { label: "Climate monitor", href: "/dashboard/climate", icon: CloudRain },
-    { label: "Market intelligence", href: "/dashboard/forecasts", icon: TrendingUp },
+    { label: "Weather forecasts", href: "/dashboard/forecasts", icon: CloudSun },
+    { label: "Market intelligence", href: "/dashboard/market", icon: TrendingUp },
     { label: "Geospatial layers", href: "/dashboard/map", icon: Map },
     { label: "Data sources", href: "/dashboard/sources", icon: Database },
   ] },
@@ -38,6 +39,7 @@ export function Sidebar() {
   const { isDemoMode, toggleDemoMode } = useDemoMode();
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(248);
+  const [accountError, setAccountError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -83,11 +85,16 @@ export function Sidebar() {
       <button type="button" onClick={async () => {
         setOpen(false);
         if (isDemoMode) toggleDemoMode();
-        else await logout();
+        else {
+          try { await logout(); }
+          catch { setAccountError("Sign-out failed. Please try again."); return; }
+        }
+        setAccountError("");
         router.push("/login");
       }} className="workspace-link w-full text-left">
         <LogOut size={18} aria-hidden="true" /> {isDemoMode ? "Exit demo" : "Sign out"}
       </button>
+      {accountError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{accountError}</p>}
     </div>
   );
 

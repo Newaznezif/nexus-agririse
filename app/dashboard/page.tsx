@@ -13,6 +13,7 @@ import { DemoToggle } from '@/components/DemoToggle';
 import { DashboardAnalytics } from '@/components/DashboardAnalytics';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { getUserDatasets } from '@/services/database';
+import { getUserInsights } from '@/services/insights';
 import { demoDatasets } from '@/data/demoDatasets';
 import { demoInsights } from '@/data/demoInsights';
 import { Dataset } from '@/types';
@@ -25,6 +26,9 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [storedInsightCount, setStoredInsightCount] = useState<number | null>(null);
+  const [workspaceError, setWorkspaceError] = useState('');
   const [pipelineFreshness, setPipelineFreshness] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,8 +59,23 @@ export default function DashboardPage() {
 
   const fetchDatasets = useCallback(async () => {
     if (!user || isDemoMode) return;
-    const { data, success } = await getUserDatasets(user.id);
-    if (success && data) setDatasets(data);
+    setWorkspaceError('');
+    try {
+      const [datasetResult, insightResult] = await Promise.all([
+        getUserDatasets(user.id), getUserInsights(user.id),
+      ]);
+      setDatasets(datasetResult.success && datasetResult.data ? datasetResult.data : []);
+      setStoredInsightCount(insightResult.data ? insightResult.data.length : null);
+      setLoadedFor(user.id);
+      if (!datasetResult.success || insightResult.error) {
+        setWorkspaceError('Some account data could not be loaded. Please retry.');
+      }
+    } catch {
+      setDatasets([]);
+      setStoredInsightCount(null);
+      setLoadedFor(user.id);
+      setWorkspaceError('Account data could not be loaded. Please retry.');
+    }
   }, [user, isDemoMode]);
 
   useEffect(() => {
@@ -86,9 +105,10 @@ export default function DashboardPage() {
 
   if (!user) return null;
 
-  const activeDatasets = isDemoMode ? demoDatasets : datasets;
-  const insightCount = isDemoMode ? demoInsights.length : 0;
-  const countries = [...new Set(activeDatasets.map(d => d.country).filter(Boolean))];
+  const accountLoaded = loadedFor === user.id;
+  const activeDatasets = isDemoMode ? demoDatasets : accountLoaded ? datasets : [];
+  const insightCount = isDemoMode ? demoInsights.length : accountLoaded ? storedInsightCount : null;
+  const countries = [...new Set(activeDatasets.map(d => d.country).filter(country => country && !['global', 'unspecified'].includes(country.toLowerCase())))];
 
   const handlePreviewReady = (data: Record<string, unknown>[], columns: string[], fileName: string) => {
     setPreviewData(data);
@@ -138,11 +158,16 @@ export default function DashboardPage() {
         )}
       </div>
 
+      {!isDemoMode && workspaceError && (
+        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          {workspaceError} <button type="button" className="ml-2 font-semibold underline" onClick={() => void fetchDatasets()}>Retry</button>
+        </div>
+      )}
       {/* STATS SECTION */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard
           title="Datasets Uploaded"
-          value={activeDatasets.length}
+          value={isDemoMode || (accountLoaded && !workspaceError) ? activeDatasets.length : '—'}
           subtitle="Ready for analysis"
           icon={Database}
           iconColor="text-blue-600 dark:text-blue-400"
@@ -150,15 +175,15 @@ export default function DashboardPage() {
         />
         <StatsCard
           title="AI Insights Generated"
-          value={isDemoMode ? insightCount : '—'}
-          subtitle="Active intelligence"
+          value={insightCount ?? '—'}
+          subtitle="Stored analyses"
           icon={BrainCircuit}
           iconColor="text-emerald-600 dark:text-emerald-400"
           iconBg="bg-emerald-50 dark:bg-emerald-900/20"
         />
         <StatsCard
           title="Countries Covered"
-          value={countries.length}
+          value={isDemoMode || (accountLoaded && !workspaceError) ? countries.length : '—'}
           subtitle="Regional footprint"
           icon={Globe}
           iconColor="text-purple-600 dark:text-purple-400"

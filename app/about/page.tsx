@@ -25,7 +25,7 @@ export default function AboutPage() {
               Nexus AgriRise is an advanced AI-powered platform designed to transform complex agricultural data into actionable intelligence. By bridging the gap between raw data and strategic decision-making, our system empowers agribusinesses, farmers, and policymakers across Africa to optimize operations and mitigate cross-border risks.
             </p>
             <p className="text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
-              Our mission is to build the digital infrastructure for African agriculture. Through real-time data analysis, predictive modeling, and intelligent reporting, Nexus AgriRise delivers the exact insights needed to solve the continent&apos;s most pressing food security and supply chain challenges.
+              Our mission is to build the digital infrastructure for African agriculture. The workspace brings together published agricultural observations, climate indicators and source information to support analysis.
             </p>
           </motion.div>
           <motion.div

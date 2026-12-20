@@ -3,6 +3,7 @@ import { ShieldCheck, Globe, BrainCircuit, UploadCloud, BarChart3, FileDown, Che
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useDemoMode } from "@/context/DemoModeContext";
 import { Button } from "@/components/Button";
 
 const fadeUp = {
@@ -15,115 +16,44 @@ const fadeUp = {
 };
 
 const services = [
-  {
-    icon: <BrainCircuit size={32} />,
-    title: "AI Market Intelligence",
-    tag: "Core",
-    tagColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
-    color: "from-emerald-500/10 to-teal-500/5 dark:from-emerald-900/20 dark:to-teal-900/10",
-    border: "border-emerald-100 dark:border-emerald-900/40",
-    iconColor: "text-emerald-600 dark:text-emerald-400",
-    desc: "Our Advanced Intelligence Engine reads any agricultural CSV and returns structured market intelligence — price trend direction, risk rating, opportunity summary — in under 30 seconds.",
-    bullets: [
-      "Automatic field detection — no template required",
-      "Low / Medium / High risk classification",
-      "Trend narrative in plain language",
-      "Supports Ethiopian, Rwandan, and CAR market patterns",
-    ],
-  },
-  {
-    icon: <Globe size={32} />,
-    title: "Cross-Border Trade Optimization",
-    tag: "Growth",
-    tagColor: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-    color: "from-blue-500/10 to-indigo-500/5 dark:from-blue-900/20 dark:to-indigo-900/10",
-    border: "border-blue-100 dark:border-blue-900/40",
-    iconColor: "text-blue-600 dark:text-blue-400",
-    desc: "The Comparison Intelligence module aggregates datasets from multiple countries into a unified regional analysis — surfacing arbitrage windows, export corridors, and import substitution opportunities.",
-    bullets: [
-      "Side-by-side country comparisons",
-      "Opportunity gap analysis across 14+ African markets",
-      "Dataset coverage scoring per region",
-      "Exportable comparison reports",
-    ],
-  },
-  {
-    icon: <ShieldCheck size={32} />,
-    title: "Agribusiness Risk Assessment",
-    tag: "Protection",
-    tagColor: "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400",
-    color: "from-rose-500/10 to-orange-500/5 dark:from-rose-900/20 dark:to-orange-900/10",
-    border: "border-rose-100 dark:border-rose-900/40",
-    iconColor: "text-rose-600 dark:text-rose-400",
-    desc: "Every AI insight is accompanied by a risk score calibrated to African market volatility — factoring supply chain fragility, seasonal demand shifts, climate disruption signals, and infrastructure constraints.",
-    bullets: [
-      "Commodity-level risk scoring",
-      "Seasonal and climate risk signals",
-      "Infrastructure and logistics risk flagging",
-      "Historical trend volatility analysis",
-    ],
-  },
-  {
-    icon: <BarChart3 size={32} />,
-    title: "Performance Analytics Dashboard",
-    tag: "Analytics",
-    tagColor: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
-    color: "from-purple-500/10 to-violet-500/5 dark:from-purple-900/20 dark:to-violet-900/10",
-    border: "border-purple-100 dark:border-purple-900/40",
-    iconColor: "text-purple-600 dark:text-purple-400",
-    desc: "Interactive charts and KPI tiles give agribusiness managers a live view of dataset performance, insight generation velocity, and regional portfolio balance — all updated in real time.",
-    bullets: [
-      "Dataset volume and insight count KPIs",
-      "Country coverage bar charts",
-      "Risk distribution breakdowns",
-      "Low-risk ratio tracking over time",
-    ],
-  },
-  {
-    icon: <FileDown size={32} />,
-    title: "Investor-Grade PDF Reports",
-    tag: "Export",
-    tagColor: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-    color: "from-amber-500/10 to-yellow-500/5 dark:from-amber-900/20 dark:to-yellow-900/10",
-    border: "border-amber-100 dark:border-amber-900/40",
-    iconColor: "text-amber-600 dark:text-amber-400",
-    desc: "Every insight can be exported as a formatted PDF — ready for board presentations, investor decks, and NGO grant applications. Includes AI summary, risk rating, trend data, and timestamps.",
-    bullets: [
-      "One-click PDF export from any insight",
-      "Branded with Nexus AgriRise letterhead",
-      "Timestamped for audit trails",
-      "Print-ready A4 format",
-    ],
-  },
-  {
-    icon: <UploadCloud size={32} />,
-    title: "Flexible Data Ingestion",
-    tag: "Infrastructure",
-    tagColor: "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400",
-    color: "from-teal-500/10 to-cyan-500/5 dark:from-teal-900/20 dark:to-cyan-900/10",
-    border: "border-teal-100 dark:border-teal-900/40",
-    iconColor: "text-teal-600 dark:text-teal-400",
-    desc: "Upload any CSV from any source — farm management systems, market price surveys, NGO data exports, or government agricultural bulletins. Our parser handles heterogeneous schemas automatically.",
-    bullets: [
-      "Drag-and-drop CSV upload",
-      "Auto-preview with column detection",
-      "Secure cloud storage with row-level security",
-      "Demo mode requires zero real data",
-    ],
-  },
-];
+  { icon: <BrainCircuit size={32} />, title: "AI analysis", tag: "Account",
+    desc: "Generate a summary, trend and risk classification for a supported uploaded dataset when the AI service is configured.",
+    bullets: ["CSV preview", "Stored analysis for signed-in accounts"] },
+  { icon: <Globe size={32} />, title: "Market intelligence", tag: "Public data",
+    desc: "Explore WFP-surveyed Ethiopian market prices with the publisher's units and survey dates.",
+    bullets: ["Commodity and market filters", "Historical observations"] },
+  { icon: <ShieldCheck size={32} />, title: "Climate monitoring", tag: "Public data",
+    desc: "Review weather, drought indicators and their source and coverage information.",
+    bullets: ["Weather forecasts", "Historical SPI and SPEI"] },
+  { icon: <BarChart3 size={32} />, title: "Workspace analytics", tag: "Account",
+    desc: "Compare countries represented in your stored datasets and review available insight classifications.",
+    bullets: ["Country comparisons", "Dataset and insight summaries"] },
+  { icon: <FileDown size={32} />, title: "Report export", tag: "Reports",
+    desc: "Export available stored analyses or generate an evidence report when the required services are configured.",
+    bullets: ["PDF export", "Source and coverage information for evidence reports"] },
+  { icon: <UploadCloud size={32} />, title: "Dataset upload", tag: "Account",
+    desc: "Preview CSV files before saving them to an authenticated account.",
+    bullets: ["File type and size validation", "Upload and analysis status"] },
+].map(service => ({
+  ...service,
+  tagColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
+  color: "from-emerald-500/10 to-teal-500/5 dark:from-emerald-900/20 dark:to-teal-900/10",
+  border: "border-emerald-100 dark:border-emerald-900/40",
+  iconColor: "text-emerald-600 dark:text-emerald-400",
+}));
 
 const useCases = [
-  { role: "Agribusiness Investors", desc: "Screen commodity markets across multiple African countries before capital deployment. Use risk scores to build diversified agri-portfolios." },
-  { role: "Export-Import Traders", desc: "Identify cross-border arbitrage windows. See which markets have supply gaps and where export premiums are highest." },
-  { role: "NGOs & Development Organizations", desc: "Monitor food security signals across regions. Generate grant-ready market reports from field survey data." },
-  { role: "Agricultural Cooperatives", desc: "Benchmark cooperative pricing against regional market averages. Identify optimal market channels for surplus production." },
-  { role: "Government Policy Teams", desc: "Track commodity price trends and supply disruptions. Generate evidence-based briefs for agricultural policy decisions." },
-  { role: "Agritech Startups", desc: "Integrate AI market intelligence into your own products via our API. Enrich your datasets with cross-border comparison signals." },
+  { role: "Agribusiness investors", desc: "Review published market observations and their coverage." },
+  { role: "Traders", desc: "Compare available prices while checking units and survey dates." },
+  { role: "Development organizations", desc: "Review source-backed evidence for a selected area." },
+  { role: "Cooperatives", desc: "Explore market observations and upload supported datasets." },
+  { role: "Policy teams", desc: "Review climate indicators and geographic coverage." },
+  { role: "Data analysts", desc: "Compare stored datasets and inspect their analysis summaries." },
 ];
 
 export default function ServicesPage() {
   const router = useRouter();
+  const { isDemoMode, toggleDemoMode } = useDemoMode();
 
   return (
     <div className="flex flex-col bg-white dark:bg-black min-h-screen pt-20 overflow-x-hidden">
@@ -146,11 +76,11 @@ export default function ServicesPage() {
             </span>
           </h1>
           <p className="text-xl text-gray-500 dark:text-gray-400 leading-relaxed max-w-2xl mx-auto mb-10">
-            Six integrated capability modules that turn raw agricultural data into strategic market intelligence — from commodity price analysis to cross-border trade optimization.
+            Explore available public data and account-based workspace tools.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
-              label="Try the Platform Free"
+              label="Open the workspace"
               onClick={() => router.push('/dashboard')}
               className="px-10 py-4 rounded-full shadow-xl shadow-emerald-500/20 text-base"
             />
@@ -207,7 +137,7 @@ export default function ServicesPage() {
               Use Cases
             </span>
             <h2 className="text-4xl font-black tracking-tight text-gray-900 dark:text-white">
-              Who uses Nexus AgriRise?
+              Ways to use the workspace
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
@@ -256,10 +186,10 @@ export default function ServicesPage() {
               </p>
               <div className="space-y-3 mb-8">
                 {[
-                  "4 pre-loaded country datasets (Ethiopia, Rwanda, CAR)",
+                  "Pre-loaded illustrative datasets",
                   "Full cross-border comparison intelligence",
-                  "AI-generated market insights with risk scores",
-                  "All analytics features enabled immediately",
+                  "Illustrative stored insights and risk labels",
+                  "Demo charts and comparisons",
                 ].map((point) => (
                   <div key={point} className="flex items-start gap-2.5 text-sm text-gray-600 dark:text-gray-400">
                     <CheckCircle2 size={15} className="text-violet-500 mt-0.5 shrink-0" />
@@ -269,7 +199,7 @@ export default function ServicesPage() {
               </div>
               <Button
                 label="Launch Demo Mode"
-                onClick={() => router.push('/dashboard')}
+                onClick={() => { if (!isDemoMode) toggleDemoMode(); router.push('/dashboard'); }}
                 className="px-8 py-3.5 rounded-full shadow-lg shadow-violet-500/20 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-sm"
               />
             </motion.div>
@@ -286,15 +216,12 @@ export default function ServicesPage() {
                 <span className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-widest">Demo Mode Preview</span>
               </div>
               {[
-                { country: "Ethiopia · Maize", risk: "Medium", riskColor: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300", summary: "14% farmgate price rise QoQ. Supply gap ~180K MT. Export arbitrage to South Sudan recommended." },
-                { country: "Rwanda · Beans", risk: "Low", riskColor: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300", summary: "USD 920/MT FOB. EU organic certification unlocking USD 4.2M premium export lane." },
-                { country: "CAR · Cassava", risk: "High", riskColor: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300", summary: "88% of harvest unprocessed. First-mover cassava flour processing opportunity. 35%+ post-harvest losses." },
-              ].map((item) => (
-                <div key={item.country} className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-gray-100 dark:border-zinc-800">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{item.country}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${item.riskColor}`}>{item.risk} Risk</span>
-                  </div>
+                { title: "Dataset overview", summary: "Explore illustrative datasets in the demo workspace." },
+                { title: "Country comparison", summary: "Compare the sample countries and their stored analyses." },
+                { title: "Analytics", summary: "Review charts based on the illustrative demo records." },
+              ].map(item => (
+                <div key={item.title} className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-gray-100 dark:border-zinc-800">
+                  <h3 className="mb-2 text-sm font-bold text-emerald-600 dark:text-emerald-400">{item.title}</h3>
                   <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">{item.summary}</p>
                 </div>
               ))}

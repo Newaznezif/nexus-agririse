@@ -6,49 +6,32 @@ import { Footer } from '@/components/Footer';
 export default function PricingPage() {
   const tiers = [
     {
-      name: "Starter",
-      description: "For individual traders and small cooperatives.",
-      price: "Free",
-      features: [
-        "Access to daily market prices",
-        "Basic crop health data",
-        "Weekly newsletter",
-        "Community forum access"
-      ],
+      name: "Public data",
+      description: "Explore published agricultural data.",
+      price: "Open access",
+      features: ["Climate and weather views", "Market observations", "Geospatial layers", "Source status"],
+      buttonText: "Explore data",
+      buttonHref: "/dashboard/climate",
+      popular: false,
+    },
+    {
+      name: "Account workspace",
+      description: "Work with your own datasets when account services are configured.",
+      price: "Account",
+      features: ["CSV uploads", "Stored analyses", "Country comparisons", "Available PDF exports"],
       buttonText: "Get Started",
       buttonHref: "/signup",
-      popular: false
+      popular: false,
     },
     {
-      name: "Professional",
-      description: "For mid-sized agribusinesses and exporters.",
-      price: "$49/mo",
-      features: [
-        "Real-time arbitrage alerts",
-        "Advanced climate risk scoring",
-        "Exportable PDF reports",
-        "Email & chat support",
-        "Access to AI insights"
-      ],
-      buttonText: "Start Free Trial",
-      buttonHref: "/signup",
-      popular: true
-    },
-    {
-      name: "Enterprise",
-      description: "For large scale operations and policymakers.",
-      price: "Custom",
-      features: [
-        "Full API access",
-        "Dedicated account manager",
-        "Custom data integrations",
-        "SLA guarantee",
-        "On-premise deployment options"
-      ],
-      buttonText: "Contact Sales",
+      name: "Institutional enquiries",
+      description: "Discuss requirements and pricing with the team.",
+      price: "Enquire",
+      features: ["Discuss institutional needs", "Request information about integrations"],
+      buttonText: "Contact the team",
       buttonHref: "/contact",
-      popular: false
-    }
+      popular: false,
+    },
   ];
 
   return (
@@ -56,10 +39,10 @@ export default function PricingPage() {
       <div className="container mx-auto px-6 py-32">
         <div className="text-center max-w-4xl mx-auto mb-20">
           <h1 className="text-5xl md:text-7xl font-black text-gray-900 dark:text-white mb-8 tracking-tight">
-            Transparent Pricing for <span className="text-emerald-600 dark:text-emerald-500">Every Scale</span>
+            Workspace access for <span className="text-emerald-600 dark:text-emerald-500">Every Scale</span>
           </h1>
           <p className="text-xl text-gray-600 dark:text-gray-400 leading-relaxed">
-            Choose the perfect plan to accelerate your agricultural intelligence and supply chain operations.
+            Explore public data, create an account, or contact the team about institutional requirements.
           </p>
         </div>
 
@@ -75,7 +58,7 @@ export default function PricingPage() {
             >
               {tier.popular && (
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-6 py-2 rounded-full text-sm font-bold shadow-xl">
-                  Most Popular
+                  Account workspace
                 </div>
               )}
               

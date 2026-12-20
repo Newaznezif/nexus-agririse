@@ -7,7 +7,7 @@ export default function SecurityPage() {
     <ComingSoonModule 
       title="Security Alerts" 
       icon={ShieldAlert} 
-      description="Monitoring system integrity and data protection protocols. Zero-trust security framework status and unauthorized access detection."
+      description="A view of security events and account alerts."
     />
   );
 }
