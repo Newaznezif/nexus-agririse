@@ -850,12 +850,14 @@ export const EthiopiaRegionMap = () => {
               {regions.map((r) => (
                 <tr
                   key={r.id}
-                  onClick={() => focusRegion(r)}
-                  className={`cursor-pointer border-b border-gray-50 dark:border-zinc-800/60 ${
+                    className={`border-b border-gray-50 dark:border-zinc-800/60 ${
                     selectedRegion === r.name ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : ''
                   }`}
                 >
-                  <td className="py-1.5 pr-3 font-semibold text-gray-800 dark:text-gray-200">{r.name}</td>
+                    <td className="py-1.5 pr-3 font-semibold text-gray-800 dark:text-gray-200">
+                      <button type="button" onClick={() => focusRegion(r)} aria-pressed={selectedRegion === r.name}
+                        className="text-left text-emerald-700 underline dark:text-emerald-400">{r.name}</button>
+                    </td>
                   <td className="py-1.5 pr-3 text-[10px] text-gray-400 whitespace-nowrap">{r.id}</td>
                   <td className="py-1.5 pr-3 text-[10px] text-gray-400 whitespace-nowrap">
                     {places.filter((p) => p.admin1 === r.name).length} market centre(s)

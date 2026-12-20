@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Coins, RefreshCw, Store, TrendingUp } from 'lucide-react';
+import Link from 'next/link';
 
 import {
   ProvenanceLabel,
@@ -10,7 +11,6 @@ import {
   type SourceErrorView,
   type UnavailableNoticeView,
 } from '@/components/data/ProvenanceLabel';
-import { SourceStatusPanel } from '@/components/data/SourceStatusPanel';
 import { Loading, Metric, Panel, Refreshing, dayLabel, fmt, fmtInt, monthLabel } from '@/components/data/ui';
 import { useLiveData } from '@/hooks/useLiveData';
 
@@ -140,21 +140,44 @@ function buildTrendSeries(rows: PriceRow[]): TrendSeries[] {
 export const MarketIntelligence = () => {
   const [commodity, setCommodity] = useState<(typeof COMMODITIES)[number]>('Teff');
   const [region, setRegion] = useState('');
+  const [market, setMarket] = useState('');
+  const [period, setPeriod] = useState('36');
+  const [fxOpen, setFxOpen] = useState(false);
 
   const overview = useLiveData<OverviewPayload, ProvenanceView, MarketsExtra>('/api/data/markets?mode=overview');
   const history = useLiveData<HistoryPayload, ProvenanceView, MarketsExtra>(
     `/api/data/markets?mode=history&commodity=${encodeURIComponent(commodity)}&months=36`,
   );
   const snapshot = useLiveData<SnapshotPayload, ProvenanceView, MarketsExtra>(
-    `/api/data/markets?mode=snapshot&months=6&limit=400${region ? `&region=${encodeURIComponent(region)}` : ''}`,
+    `/api/data/markets?mode=snapshot&months=6&limit=400&commodity=${encodeURIComponent(commodity)}${region ? `&region=${encodeURIComponent(region)}` : ''}${market ? `&market=${encodeURIComponent(market)}` : ''}`,
   );
-  const fx = useLiveData<ExchangePayload, ExchangeProvenances, ExchangeExtra>('/api/data/exchange?focus=all&points=8&months=18');
+  const fx = useLiveData<ExchangePayload, ExchangeProvenances, ExchangeExtra>(fxOpen ? '/api/data/exchange?focus=all&points=8&months=18' : null);
 
-  const series = useMemo(() => buildTrendSeries(history.data?.series ?? []), [history.data]);
+  const observations = useMemo(() => {
+    const rows = history.data?.series ?? [];
+    const months = [...new Set(rows.map(r => r.observedOn.slice(0, 7)))].sort().slice(-Number(period));
+    return rows.filter(r => months.includes(r.observedOn.slice(0, 7)) &&
+      (!region || r.admin1 === region) && (!market || r.market === market))
+      .sort((a, b) => b.observedOn.localeCompare(a.observedOn));
+  }, [history.data, period, region, market]);
+  const series = useMemo(() => buildTrendSeries(observations), [observations]);
 
   const chartData = useMemo(() => {
     const months = [...new Set(series.flatMap((s) => s.points.map((p) => p.month)))].sort();
-    return months.map((month) => {
+    // Include empty calendar slots so a month missing from every series breaks the line.
+    const monthIndex = (month: string) => {
+      const [year, number] = month.split('-').map(Number);
+      return year * 12 + number - 1;
+    };
+    const first = months.length ? monthIndex(months[0]) : 0;
+    const last = months.length ? monthIndex(months[months.length - 1]) : 0;
+    const calendar = last - first <= 1200 && months.length
+      ? Array.from({ length: last - first + 1 }, (_, i) => {
+          const index = first + i;
+          return `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
+        })
+      : months;
+    return calendar.map((month) => {
       const row: Record<string, string | number | null> = { month: monthLabel(month) };
       for (const s of series) {
         const hit = s.points.find((p) => p.month === month);
@@ -166,9 +189,11 @@ export const MarketIntelligence = () => {
 
   const regions = useMemo(() => {
     const names = new Set<string>();
-    for (const r of snapshot.data?.rows ?? []) if (r.admin1) names.add(r.admin1);
+    for (const r of history.data?.series ?? []) if (r.admin1) names.add(r.admin1);
     return [...names].sort();
-  }, [snapshot.data]);
+  }, [history.data]);
+  const markets = useMemo(() => [...new Set((history.data?.series ?? [])
+    .filter(r => !region || r.admin1 === region).map(r => r.market))].sort(), [history.data, region]);
 
   const changes = (snapshot.data?.changes ?? [])
     .filter((c): c is PriceChange & { changePct: number; previousObservedOn: string } => c.changePct !== null && c.previousObservedOn !== null)
@@ -180,13 +205,13 @@ export const MarketIntelligence = () => {
   const fxErrors = fx.extra?.errors;
   const fxNotices = fx.extra?.unavailable;
 
-  const anyRefreshing = overview.refreshing || history.refreshing || snapshot.refreshing || fx.refreshing;
-  const anyLoading = overview.loading || history.loading || snapshot.loading || fx.loading;
+  const anyRefreshing = overview.refreshing || history.refreshing || snapshot.refreshing;
+  const anyLoading = overview.loading || history.loading || snapshot.loading;
   const recheck = () => {
     overview.reload();
     history.reload();
     snapshot.reload();
-    fx.reload();
+    if (fxOpen && !fx.loading && !fx.refreshing) fx.reload();
   };
 
   return (
@@ -195,7 +220,7 @@ export const MarketIntelligence = () => {
         <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
           <Store size={22} />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[calc(100%_-_4rem)] sm:basis-0">
           <h1 className="text-2xl md:text-3xl font-black tracking-tight text-gray-900 dark:text-white uppercase">Market Intelligence</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Prices surveyed in Ethiopian markets by the WFP rEMS monitoring programme, in ETB per the unit the publisher recorded. International commodity
@@ -214,6 +239,8 @@ export const MarketIntelligence = () => {
         </button>
       </header>
 
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-emerald-700 dark:text-emerald-400">National grain price overview</summary>
       <Panel
         title="National grain prices · newest survey month"
         hint="Average of the retail prices actually surveyed in that month, grouped strictly by commodity and unit."
@@ -251,6 +278,7 @@ export const MarketIntelligence = () => {
           </>
         )}
       </Panel>
+      </details>
 
       <Panel
         title="Price history in Ethiopian markets"
@@ -262,7 +290,8 @@ export const MarketIntelligence = () => {
             <button
               key={c}
               type="button"
-              onClick={() => setCommodity(c)}
+              aria-pressed={commodity === c}
+              onClick={() => { setCommodity(c); setRegion(''); setMarket(''); }}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider transition-colors ${
                 commodity === c
                   ? 'bg-emerald-600 text-white'
@@ -272,7 +301,28 @@ export const MarketIntelligence = () => {
               {c}
             </button>
           ))}
-          <span className="text-[11px] text-gray-400 ml-auto">last 36 survey months</span>
+        </div>
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label className="text-sm font-medium">Region
+            <select aria-label="Region" className="mt-1 block w-full rounded-lg border border-slate-300 bg-transparent p-2" value={region}
+              onChange={e => { setRegion(e.target.value); setMarket(''); }}>
+              <option value="">All regions</option>
+              {regions.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium">Market
+            <select aria-label="Market" className="mt-1 block w-full rounded-lg border border-slate-300 bg-transparent p-2" value={market}
+              onChange={e => setMarket(e.target.value)}>
+              <option value="">All markets</option>
+              {markets.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium">Observation period
+            <select aria-label="Observation period" className="mt-1 block w-full rounded-lg border border-slate-300 bg-transparent p-2" value={period}
+              onChange={e => setPeriod(e.target.value)}>
+              {['6','12','24','36'].map(n => <option key={n} value={n}>Last {n} survey months</option>)}
+            </select>
+          </label>
         </div>
 
         {history.loading && <Loading label={`Loading ${commodity} history`} />}
@@ -318,38 +368,36 @@ export const MarketIntelligence = () => {
             <p className="text-[11px] text-gray-400 mt-2">
               Values are ETB per the stated unit, retail or wholesale as recorded by the surveyor — the two are never averaged together.
             </p>
-            <div className="mt-2">
-              <ProvenanceLabel provenance={history.provenance} />
+          </>
+        )}
+        {observations.length > 0 && (
+          <>
+          <div className="mt-2"><ProvenanceLabel provenance={history.provenance} /></div>
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-semibold">Observation table · {observations.length} rows</summary>
+            <div className="mt-2 max-h-80 overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead><tr><th>Date</th><th>Market</th><th>Price</th><th>Type</th></tr></thead>
+                <tbody>{observations.map((r, i) => (
+                  <tr key={`${r.observedOn}-${r.market}-${r.unit}-${r.retail}-${i}`} className="border-t border-slate-200 dark:border-zinc-700">
+                    <td className="whitespace-nowrap pr-3 py-2">{r.observedOn}</td><td className="pr-3">{r.market}</td>
+                    <td className="whitespace-nowrap pr-3">{r.price === null ? 'Unavailable' : fmt(r.price, 1)} {r.currency} / {r.unit}</td>
+                    <td>{r.retail}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
             </div>
+          </details>
           </>
         )}
       </Panel>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-6">
+      <div className="space-y-4">
         <Panel
           title="Cross-market movement"
           hint="Month-on-month change inside one market, commodity and unit. Comparing two markets compares two surveys, not one price."
           right={snapshot.refreshing && <Refreshing />}
         >
-          <div className="flex items-center gap-2 mb-3">
-            <label htmlFor="region-filter" className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-              Region
-            </label>
-            <select
-              id="region-filter"
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              className="text-xs bg-transparent font-semibold text-gray-800 dark:text-gray-200 focus:outline-none"
-            >
-              <option value="">All regions</option>
-              {regions.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {snapshot.loading && <Loading label="Loading latest survey month" />}
           {!snapshot.loading && snapshot.error && (
             <SourceUnavailable error={snapshot.error} source="WFP via HDX" notice={snapshot.extra?.unavailable ?? null} />
@@ -410,6 +458,8 @@ export const MarketIntelligence = () => {
           )}
         </Panel>
 
+        <details onToggle={e => setFxOpen(e.currentTarget.open)}>
+          <summary className="cursor-pointer text-sm font-semibold text-emerald-700 dark:text-emerald-400">Exchange rates and benchmarks</summary>
         <Panel
           title="Ethiopian foreign exchange — three separate categories"
           hint="The official rate is a daily NBE publication, the parallel rate is a World Bank monthly national average and the benchmark rate is an annual figure. They are different kinds of number and are shown apart."
@@ -512,9 +562,10 @@ export const MarketIntelligence = () => {
             </div>
           )}
         </Panel>
+        </details>
       </div>
 
-      <SourceStatusPanel />
+      <Link href="/dashboard/sources" className="text-sm font-semibold text-emerald-700 underline dark:text-emerald-400">View all source status</Link>
     </div>
   );
 };

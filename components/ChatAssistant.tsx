@@ -56,70 +56,29 @@ export const ChatAssistant = () => {
     setMessages(prev => [...prev, userMsg]);
     setInput('');
 
-    // Mock Bot Response
-    setTimeout(() => {
-      const botMsg: Message = {
-        id: String(++nextMessageId.current),
-        text: getBotResponse(input),
-        sender: 'bot',
-      };
-      setMessages(prev => [...prev, botMsg]);
-    }, 1000);
+    const botMsg: Message = {
+      id: String(++nextMessageId.current),
+      text: getBotResponse(input),
+      sender: 'bot',
+    };
+    setMessages(prev => [...prev, botMsg]);
   };
 
   const getBotResponse = (query: string) => {
     const q = query.toLowerCase();
-    
-    // SPECIFIC PEOPLE (High Priority)
-    if (q.includes('newaz')) {
-      return "Newaz Nezif Abagero is our Co-Founder & Lead AI Architect. Based in Addis Ababa, he is a Cybersecurity Analyst at FDRE INSA and a Full-Stack Developer (10 Academy Mastery Graduate). He builds our secure API integrations and AI foundations using Python, PyTorch, and TensorFlow.";
-    }
-    if (q.includes('augustin')) {
-      return "Augustin Nkundimana is our Founder & CEO. He is a Kigali-based Agritech Engineer, AI Entrepreneur, and 2025 Mandela Washington Fellow. He specializes in precision agriculture and has developed solutions like offline crop disease detection and tractor-sharing marketplaces.";
-    }
-
-    // HOW TO USE / STARTING / STEPS
-    if (q.includes('how to use') || q.includes('how can i use') || q.includes('how can i sue') || q.includes('get started') || q.includes('start') || q.includes('steps')) {
-      return "You can use Nexus AgriRise in 4 easy steps: 1. COLLECT (we aggregate real-time data), 2. ANALYZE (our Gemini AI processes the data), 3. VISUALIZE (you view interactive maps and charts), and 4. ACT (you make strategic decisions). Click 'Get Start here' to begin!";
-    }
-
-    // WHAT IS IN IT / FEATURES / CAPABILITIES
-    if (q.includes('what is in it') || q.includes('features') || q.includes('what do you do') || q.includes('capabilities') || q.includes('engine')) {
-      return "The platform features: 📊 Real-time commodity tracking, 🛡️ Climate risk scoring, 🧠 Gemini AI Engine, 📉 Arbitrage alerts, and 📄 Exportable reports. We are YALI affiliated and Supabase secured, providing open-source intelligence for African growth.";
-    }
-
-    // STATS / NUMBERS
-    if (q.includes('markets') || q.includes('countries') || q.includes('covered') || q.includes('stats') || q.includes('numbers')) {
-      return "Current Stats: 🌍 14+ African Markets Covered, 💡 4 AI Insight Categories, ⚡ < 30s Average Analysis Time, and 🔒 100% Data Privacy Guaranteed.";
-    }
-
-    // SPECIFIC MARKET INSIGHTS
-    if (q.includes('ethiopia') || q.includes('coffee')) {
-      return "In Ethiopia, we track Yirgacheffe Grade 1 Coffee, which commands 40–65% premiums. We help improve farmer income retention through direct-trade route insights.";
-    }
-    if (q.includes('rwanda') || q.includes('beans')) {
-      return "In Rwanda, we track Bean prices, which are stable at USD 920/MT. We highlight opportunities for EU organic certification in the Northern Province.";
-    }
-    if (q.includes('car') || q.includes('maize')) {
-      return "In the Central African Republic (CAR), we track Maize supply gaps (~180K MT) and identify cross-border arbitrage opportunities to stabilize local prices.";
-    }
-
-    // MOTTO / VISION / MISSION
-    if (q.includes('motto') || q.includes('quote') || q.includes('vision') || q.includes('mission')) {
-      return "Our motto is: 'Africa does not lack food, it lacks intelligence in its food systems.' Our mission is to build the digital infrastructure for African agriculture through visionary AI.";
-    }
-
-    // PRICING
-    if (q.includes('price') || q.includes('cost') || q.includes('pricing') || q.includes('free')) {
-      return "We have 3 plans: 1. Starter (Free) for individuals, 2. Professional ($49/mo) for mid-sized agribusinesses, and 3. Enterprise (Custom) for large-scale operations. See the Pricing page for features!";
-    }
-
-    // CONTACT / REACH OUT
-    if (q.includes('contact') || q.includes('support') || q.includes('email') || q.includes('phone') || q.includes('address')) {
-      return "Reach us at arusha@agririse.africa, call +251 900 000 000, or visit our headquarters in Addis Ababa, Ethiopia. You can also use the Contact form on our website.";
-    }
-
-    return "I'm NEXUS ASSISTANT! I have full knowledge of our platform's market data (Ethiopia, Rwanda, CAR), our AI engine (Gemini), our leadership (Augustin & Newaz), and how to get started. What can I help you with?";
+    if (/pricing|subscription|plan|cost/.test(q))
+      return "Visit Pricing to see the available plans and contact options.";
+    if (/market|price|commodity|coffee|trade|forecast/.test(q))
+      return "Open Market intelligence in the workspace to inspect published Ethiopian price observations, their dates and sources. Availability depends on the publisher.";
+    if (/climate|drought|rain|weather/.test(q))
+      return "Open Climate monitor to select a location and inspect the source, observation dates and coverage of each indicator.";
+    if (/map|satellite|vegetation|ndvi/.test(q))
+      return "Open Geospatial layers to explore available map layers and inspect their source and scene dates.";
+    if (/report|export|insight/.test(q))
+      return "Open AI insights to review stored analyses and build a sourced evidence report. Some actions require sign-in.";
+    if (/contact|support|email/.test(q))
+      return "Use the Contact page to open an email draft to the team.";
+    return "Use the workspace navigation to explore climate, market and geographic data. Demo mode provides example workspace data without an account.";
   };
 
   return (
@@ -198,10 +157,12 @@ export const ChatAssistant = () => {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                  placeholder="Ask NEXUS anything..."
+                  placeholder="Ask about the workspace..."
                   className="w-full bg-gray-100 dark:bg-zinc-800 rounded-xl px-4 py-3 pr-12 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-sm"
                 />
                 <button 
+                  type="button"
+                  aria-label="Send question"
                   onClick={handleSend}
                   className="absolute right-2 p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-lg"
                 >

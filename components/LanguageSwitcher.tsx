@@ -36,7 +36,7 @@ export const LanguageSwitcher = () => {
     // 1. Initialize Hidden Widget
     const addScript = () => {
       const script = document.createElement("script");
-      script.src = "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
       script.async = true;
       document.body.appendChild(script);
     };
@@ -95,11 +95,11 @@ export const LanguageSwitcher = () => {
         aria-label="Select language"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gray-200 dark:border-zinc-800 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-900 transition-all active:scale-95"
+        className="flex h-11 items-center gap-1.5 rounded-full border border-gray-200 px-3 text-sm font-semibold text-gray-700 transition-all hover:bg-gray-50 dark:border-zinc-800 dark:text-gray-300 dark:hover:bg-zinc-900"
       >
         <Globe size={16} className="text-emerald-600 dark:text-emerald-400" />
-        <span>{languages.find((l) => l.code === currentLang)?.label}</span>
-        <ChevronDown size={14} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+        <span className="hidden sm:inline">{languages.find((l) => l.code === currentLang)?.label}</span>
+        <ChevronDown size={14} className={`hidden transition-transform duration-200 sm:inline ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
       {isOpen && (

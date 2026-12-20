@@ -262,7 +262,7 @@ export const InsightReportPanel = () => {
         </div>
       )}
 
-      <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 [&>div]:min-w-0">
         <div>
           <label htmlFor="report-commodity" className="text-xs font-black uppercase tracking-widest text-gray-400">
             Commodity
@@ -299,7 +299,7 @@ export const InsightReportPanel = () => {
             className={`mt-1.5 ${FIELD_CLS}`}
           />
         </div>
-        <div className="flex items-end gap-2">
+        <div className="col-span-2 flex flex-wrap items-end gap-2 md:col-span-1">
           <button
             type="button"
             disabled={exportHint !== null || exporting}

@@ -51,12 +51,12 @@ export function Navbar() {
     <header className="app-header sticky top-0 z-40 border-b border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <nav aria-label={workspace ? "Workspace header" : "Site navigation"} className="mx-auto flex h-16 max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/" onClick={() => setMenuOpen(false)} className="flex shrink-0 items-center gap-2.5 font-bold tracking-tight text-emerald-800 dark:text-emerald-400">
-          <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white">
+          <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-white sm:h-10 sm:w-10">
             {/* The logo is a local SVG asset. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/Logo.svg" alt="" className="h-full w-full object-contain" />
           </span>
-          <span className="text-lg sm:text-xl">Nexus AgriRise</span>
+          <span className="whitespace-nowrap text-base sm:text-xl">Nexus AgriRise</span>
         </Link>
         {workspace ? (
           <span className="mr-auto hidden border-l border-slate-200 pl-4 text-sm font-medium text-slate-500 dark:border-zinc-700 dark:text-zinc-400 sm:inline">Workspace</span>

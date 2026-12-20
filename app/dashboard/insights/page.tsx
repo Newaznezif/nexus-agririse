@@ -178,14 +178,14 @@ export default function InsightsPage() {
             </nav>
 
             <div className="hidden xl:block p-6 bg-gradient-to-br from-zinc-900 to-black rounded-3xl border border-zinc-800 shadow-2xl mt-8">
-              <p className="text-[10px] font-black text-emerald-500 uppercase mb-2">System Status</p>
+              <p className="text-sm font-semibold text-emerald-400 mb-2">Dataset coverage</p>
               <div className="space-y-3">
                 <div className="flex justify-between text-[10px]">
-                  <span className="text-gray-500">Connected Streams:</span>
-                  <span className="text-white font-bold">{datasets.length}</span>
+                    <span className="text-gray-400">Stored datasets</span>
+                    <span className="text-white font-bold">{datasets.length}</span>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                  <span className="text-gray-500">Global Coverage:</span>
+                    <span className="text-gray-400">Regions</span>
                   <span className="text-white font-bold">{countries.length} Regions</span>
                 </div>
               </div>
@@ -196,11 +196,7 @@ export default function InsightsPage() {
         {/* MAIN DASHBOARD VIEW */}
         <main className="flex-1 min-w-0 pb-12">
           {currentInsight && currentDataset ? (
-            <CountrySection 
-              insight={currentInsight}
-              dataset={currentDataset}
-              generatorName={user?.email || 'Authorized User'}
-            />
+            <CountrySection insight={currentInsight} dataset={currentDataset} />
           ) : (
             <div className="h-full flex flex-col items-center justify-center bg-white dark:bg-zinc-900 rounded-3xl border-2 border-dashed border-gray-200 dark:border-zinc-800 p-12 text-center">
               <div className="w-20 h-20 bg-gray-50 dark:bg-zinc-800 rounded-full flex items-center justify-center mb-6">

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSupabase } from '@/lib/supabaseClient';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -19,10 +19,11 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(isSupabaseConfigured);
   const router = useRouter();
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const checkSession = async () => {
       const { data: { session } } = await getSupabase().auth.getSession();
       if (session) {
@@ -57,6 +58,11 @@ export default function SignupPage() {
       return;
     }
 
+    if (!isSupabaseConfigured()) {
+      setError('Account creation is unavailable because authentication is not configured.');
+      setLoading(false);
+      return;
+    }
     const { error: authError } = await getSupabase().auth.signUp({ email, password });
 
     if (authError) {
@@ -192,6 +198,7 @@ export default function SignupPage() {
               </label>
               <input
                 id="signup-email"
+                  required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -208,6 +215,7 @@ export default function SignupPage() {
               <div className="relative">
                 <input
                   id="signup-password"
+                    required
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -242,6 +250,7 @@ export default function SignupPage() {
               <div className="relative">
                 <input
                   id="signup-confirm"
+                    required
                   type={showConfirmPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

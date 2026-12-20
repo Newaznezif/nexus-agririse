@@ -11,7 +11,7 @@ import { DatasetTable } from '@/components/DatasetTable';
 import { DatasetPreview } from '@/components/DatasetPreview';
 import { DemoToggle } from '@/components/DemoToggle';
 import { DashboardAnalytics } from '@/components/DashboardAnalytics';
-import { getSupabase } from '@/lib/supabaseClient';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { getUserDatasets } from '@/services/database';
 import { demoDatasets } from '@/data/demoDatasets';
 import { demoInsights } from '@/data/demoInsights';
@@ -28,6 +28,7 @@ export default function DashboardPage() {
   const [pipelineFreshness, setPipelineFreshness] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!user || isDemoMode || !isSupabaseConfigured()) return;
     async function fetchFreshness() {
       try {
         const { data } = await getSupabase()
@@ -44,7 +45,7 @@ export default function DashboardPage() {
       }
     }
     fetchFreshness();
-  }, []);
+  }, [user, isDemoMode]);
 
   const [previewData, setPreviewData] = useState<any[] | null>(null);
   const [previewColumns, setPreviewColumns] = useState<string[]>([]);

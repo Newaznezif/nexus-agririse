@@ -1,6 +1,5 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { Button } from '@/components/Button';
 import Link from 'next/link';
 import { Footer } from '@/components/Footer';
 
@@ -64,13 +63,13 @@ export default function PricingPage() {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-10 max-w-[90rem] mx-auto">
+        <div className="grid gap-6 lg:grid-cols-3 max-w-[90rem] mx-auto">
           {tiers.map((tier) => (
             <div 
               key={tier.name}
-              className={`relative flex flex-col p-10 md:p-14 bg-white dark:bg-zinc-900 rounded-[3rem] border ${
+              className={`relative flex flex-col p-6 sm:p-8 bg-white dark:bg-zinc-900 rounded-2xl border ${
                 tier.popular 
-                  ? 'border-emerald-500 shadow-2xl shadow-emerald-500/20 scale-105 z-10 ring-4 ring-emerald-500/5' 
+                  ? 'border-emerald-500 shadow-xl shadow-emerald-500/20 z-10 ring-4 ring-emerald-500/5'
                   : 'border-gray-200 dark:border-zinc-800 shadow-xl'
               } transition-all duration-500 hover:-translate-y-2`}
             >
@@ -82,11 +81,11 @@ export default function PricingPage() {
               
               <div className="mb-10">
                 <h3 className="text-3xl font-black text-gray-900 dark:text-white mb-3 tracking-tight">{tier.name}</h3>
-                <p className="text-gray-500 dark:text-gray-400 text-base leading-relaxed h-12">{tier.description}</p>
+                <p className="text-gray-500 dark:text-gray-400 text-base leading-relaxed">{tier.description}</p>
               </div>
               
               <div className="mb-12 flex items-baseline text-gray-900 dark:text-white">
-                <span className="text-6xl font-black tracking-tighter">{tier.price}</span>
+                <span className="text-4xl font-black tracking-tighter sm:text-5xl">{tier.price}</span>
                 {tier.price.includes('/') && <span className="text-xl text-gray-400 ml-2 font-medium">/month</span>}
               </div>
               
@@ -101,12 +100,10 @@ export default function PricingPage() {
                 ))}
               </ul>
               
-              <Link href={tier.buttonHref} className="w-full">
-                <Button 
-                  label={tier.buttonText}
-                  variant={tier.popular ? 'primary' : 'outline'}
-                  className="w-full justify-center py-6 rounded-2xl text-xl font-bold shadow-xl transition-all"
-                />
+              <Link href={tier.buttonHref} className={`w-full rounded-xl px-4 py-3 text-center font-semibold transition-colors ${
+                tier.popular ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800'
+              }`}>
+                {tier.buttonText}
               </Link>
             </div>
           ))}

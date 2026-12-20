@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSupabase } from '@/lib/supabaseClient';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { Button } from '@/components/Button';
 import { DemoToggle } from '@/components/DemoToggle';
 import { useDemoMode } from '@/context/DemoModeContext';
@@ -17,7 +17,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(isSupabaseConfigured);
   const router = useRouter();
 
   useEffect(() => {
@@ -25,6 +25,7 @@ export default function LoginPage() {
       router.push('/dashboard');
       return;
     }
+    if (!isSupabaseConfigured()) return;
     const checkSession = async () => {
       const { data: { session } } = await getSupabase().auth.getSession();
       if (session) {
@@ -47,6 +48,11 @@ export default function LoginPage() {
       return;
     }
 
+    if (!isSupabaseConfigured()) {
+      setError('Sign-in is unavailable because authentication is not configured.');
+      setLoading(false);
+      return;
+    }
     const { error: authError } = await getSupabase().auth.signInWithPassword({ email, password });
 
     if (authError) {
@@ -140,6 +146,7 @@ export default function LoginPage() {
               </label>
               <input
                 id="login-email"
+                required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -156,6 +163,7 @@ export default function LoginPage() {
               <div className="relative">
                 <input
                   id="login-password"
+                  required
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
