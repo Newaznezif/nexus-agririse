@@ -99,7 +99,7 @@ export default function AboutPage() {
                 <p className="text-lg text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
                   Augustin Nkundimana is a Kigali-based Agritech Engineer, AI Entrepreneur, and Founder &amp; CEO of AGRIC AI. A 2025 Mandela Washington Fellow specializing in precision agriculture, he develops AI-driven solutions like offline crop disease detection and tractor-sharing marketplaces to drive climate-smart agriculture, youth leadership, and pan-African food security.
                 </p>
-                <p className="text-emerald-600 dark:text-emerald-400 font-semibold text-sm">Contact: +250783692429</p>
+                <a href="tel:+250783692429" className="inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-500">Contact: +250 783 692 429</a>
               </div>
             </motion.div>
 
@@ -131,7 +131,7 @@ export default function AboutPage() {
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-5">
                   <div>
                     <h3 className="text-3xl font-bold text-gray-900 dark:text-white mb-1">Newaz Nezif Abagero</h3>
-                    <p className="text-blue-600 dark:text-blue-400 font-medium text-lg">Co-Founder &amp; Lead AI Architect | Cybersecurity Analyst</p>
+                    <p className="text-blue-600 dark:text-blue-400 font-medium text-lg">Founder &amp; Lead AI Architect | Cybersecurity Analyst</p>
                   </div>
                   <div className="flex gap-3">
                     <a href="https://linkedin.com/in/newaz-nezif-285439262" target="_blank" rel="noreferrer" className="p-2 bg-white dark:bg-zinc-800 rounded-lg text-gray-500 hover:text-blue-600 transition-colors shadow-sm border border-gray-100 dark:border-zinc-700 flex items-center justify-center"><LinkedInIcon /></a>
@@ -141,7 +141,7 @@ export default function AboutPage() {
                 </div>
 
                 <p className="text-lg text-gray-600 dark:text-gray-400 leading-relaxed mb-6">
-                  Newaz Nezif Abagero is an Addis Ababa-based Cybersecurity Analyst at FDRE INSA and Full-Stack Developer. With expertise in threat monitoring and secure API integration, he builds scalable systems in Python, Java, and modern web frameworks. As a 10 Academy Mastery Graduate, he also brings deep experience in Generative AI, PyTorch, and TensorFlow.
+                  Newaz Nezif Abagero is an Addis Ababa-based Cybersecurity Analyst at FDRE INSA and Full-Stack Developer. He specializes in cybersecurity, secure API architecture, and building scalable technology solutions using Python, Java, and modern web frameworks. As a 10 Academy Mastery Graduate, he also brings expertise in Generative AI, machine learning, PyTorch, and TensorFlow.
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -192,7 +192,7 @@ export default function AboutPage() {
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-5">
                   <div>
                     <h3 className="text-3xl font-bold text-gray-900 dark:text-white mb-1">Adonis Wesley NGOY</h3>
-                    <p className="text-orange-600 dark:text-orange-400 font-medium text-lg">Founder &amp; Executive Director, Les Cocotiers De Bangui</p>
+                    <p className="text-orange-600 dark:text-orange-400 font-medium text-lg">Co-Founder &amp; Executive Director, Les Cocotiers De Bangui</p>
                   </div>
                   <div className="flex gap-3">
                     <a href="https://www.linkedin.com/in/adonis-wesley-ngoy-b26965309?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noreferrer" className="p-2 bg-white dark:bg-zinc-800 rounded-lg text-gray-500 hover:text-blue-600 transition-colors shadow-sm border border-gray-100 dark:border-zinc-700 flex items-center justify-center"><LinkedInIcon /></a>
@@ -201,7 +201,7 @@ export default function AboutPage() {
                   </div>
                 </div>
                 <p className="text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Adonis Wesley NGOY is the Founder and Executive Director of Les Cocotiers De Bangui, driving youth empowerment and social innovation in the Central African Republic. A YALI Regional Leadership Center East Africa alumnus, he leverages his expertise in land governance and community mobilization to champion inclusive development and sustainable opportunities for African youth.
+                  Adonis Wesley NGOY is the Co-Founder and Executive Director of Les Cocotiers De Bangui, advancing youth empowerment and social innovation in the Central African Republic. A YALI Regional Leadership Center East Africa alumnus, he leverages his expertise in land governance and community mobilization to champion inclusive development and sustainable opportunities for African youth.
                 </p>
               </div>
             </motion.div>
