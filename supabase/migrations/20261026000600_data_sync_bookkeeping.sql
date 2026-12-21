@@ -262,7 +262,7 @@ alter default privileges in schema data grant execute                      on fu
 -- it applies only to objects created by the role running it later on, and its entries are
 -- catalog rows that survive (and strand) if the schema is dropped and recreated. Re-running
 -- this file is therefore harmless but not idempotent in the way `if not exists` is: check
--- with `SELECT pg_get_userbyl(defaclrole), defaclobjtype, defaclacl FROM pg_default_acl d
+-- with `SELECT pg_get_userbyid(defaclrole), defaclobjtype, defaclacl FROM pg_default_acl d
 --   JOIN pg_namespace n ON n.oid = d.defaclnamespace WHERE n.nspname = 'data';`.
 --
 -- NOT granted here, on purpose: `REFERENCES` on the pack's FK targets.

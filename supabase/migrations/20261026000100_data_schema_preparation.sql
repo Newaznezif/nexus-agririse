@@ -68,7 +68,7 @@ begin
     select * from (values
       ('value_kind', array['observed', 'modeled', 'forecast', 'estimated', 'imputed']),
       ('quality',    array['high', 'medium', 'low'])
-    ) as declared (name text, allowed text[])
+    ) as declared (name, allowed)
   loop
     select t.oid, t.typtype::text, format_type(t.typbasetype, t.typtypmod)
       into v_oid, v_kind, v_base
