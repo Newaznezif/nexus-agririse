@@ -23,7 +23,7 @@ create table public.datasets (
   name text not null, country text, type text, file_url text not null
 );
 create table public.insights (
-  id uuid primary key, user_id uuid not null references auth.users(id),
+  id uuid primary key, user_id uuid references auth.users(id),
   dataset_id uuid references public.datasets(id) on delete cascade,
   summary text not null, risk_level text not null, trend text not null
 );
