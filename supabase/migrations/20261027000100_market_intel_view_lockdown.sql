@@ -100,7 +100,7 @@ declare
   v_role       text;
   v_missing    text[] := array[]::text[];
 begin
-  select c.oid, c.relkind, pg_get_userbyl(c.relowner), c.relowner,
+  select c.oid, c.relkind, pg_get_userbyid(c.relowner), c.relowner,
          coalesce(array_to_string(c.reloptions, ','), '(none: a plain view runs as its owner)'),
          c.relacl
     into v_rel, v_kind, v_owner, v_owneroid, v_opts, v_acl
@@ -151,7 +151,7 @@ begin
   select coalesce(string_agg(
            case when a.grantee = 0 then 'PUBLIC'
                 else coalesce(r.rolname, 'role-oid-' || a.grantee::text) end
-           || ' ' || a.privtype::text || case when a.is_grantable then ' (grant option)' else '' end
+           || ' ' || a.privilege_type::text || case when a.is_grantable then ' (grant option)' else '' end
            || ' by ' || coalesce(g.rolname, 'role-oid-' || a.grantor::text), ', '),
          '(relacl NULL: default privileges in effect; for a view that is OWNER ONLY, no PUBLIC entry)')
     into v_acltext
@@ -171,7 +171,7 @@ begin
   -- `v_acl is not null and` first so a NULL relacl is evaluated as "no PUBLIC entry" instead of
   -- depending on how aclexplode handles NULL input.
   if v_acl is not null
-     and exists (select 1 from aclexplode(v_acl) a where a.grantee = 0 and a.privtype = 'r') then
+     and exists (select 1 from aclexplode(v_acl) a where a.grantee = 0 and a.privilege_type = 'SELECT') then
     raise exception
       'INCOMPATIBLE: SELECT on public.unified_market_intel is granted to the PUBLIC pseudo-role, so revoking it from anon and authenticated would change nothing for an anonymous caller — the privilege is inherited, not held directly. This file stops without applying anything, and it will not revoke from PUBLIC automatically, because that also removes the privilege from every role that inherits it, service_role included if it reads this view through PUBLIC as the harvester needs. Current ACL, for review: %. Decide the PUBLIC entry explicitly, then re-run. Nothing has been applied.',
       v_acltext;
@@ -189,7 +189,7 @@ begin
     if has_table_privilege(v_target, v_rel::regclass, 'select')
        and not exists (select 1 from aclexplode(v_acl) a
                          join pg_roles r on r.oid = a.grantee
-                        where r.rolname = v_target and a.privtype = 'r') then
+                        where r.rolname = v_target and a.privilege_type = 'SELECT') then
       v_inherit := array_append(v_inherit, v_target);
     end if;
   end loop;
@@ -400,12 +400,12 @@ comment on view public.unified_market_intel is
 -- (6a) The object and its options, plus the ACL in the same rendering the guard's notice used,
 --      so before and after can be compared literally:
 --
---   select c.relname, c.relkind, pg_get_userbyl(c.relowner) as owner,
+--   select c.relname, c.relkind, pg_get_userbyid(c.relowner) as owner,
 --          coalesce(array_to_string(c.reloptions, ','), '(none)') as options,
 --          coalesce((select string_agg(
 --                      case when a.grantee = 0 then 'PUBLIC'
 --                           else coalesce(r.rolname, 'role-oid-' || a.grantee::text) end
---                      || ' ' || a.privtype::text
+--                      || ' ' || a.privilege_type::text
 --                      || case when a.is_grantable then ' (grant option)' else '' end
 --                      || ' by ' || coalesce(g.rolname, 'role-oid-' || a.grantor::text), ', ')
 --                    from aclexplode(c.relacl) a
@@ -420,7 +420,7 @@ comment on view public.unified_market_intel is
 --
 --   select case when a.grantee = 0 then 'PUBLIC (inherited by every role)'
 --                else coalesce(r.rolname, 'role-oid-' || a.grantee::text) end as grantee,
---          a.privtype::text as privilege, a.is_grantable
+--          a.privilege_type::text as privilege, a.is_grantable
 --     from pg_class c
 --     join pg_namespace n on n.oid = c.relnamespace
 --     cross join lateral aclexplode(c.relacl) a
@@ -428,7 +428,7 @@ comment on view public.unified_market_intel is
 --    where n.nspname = 'public' and c.relname = 'unified_market_intel'
 --    order by 1, 2;
 --
---      privtype 'r' is SELECT. Expected after applying: no 'r' row for anon or authenticated,
+--      privilege_type 'SELECT' identifies SELECT. Expected after applying: no 'r' row for anon or authenticated,
 --      and no 'r' row for PUBLIC. A row for service_role is correct and must stay. A row whose
 --      grantee renders as PUBLIC means the revoke in section 2 could not have worked, the guard
 --      should have refused the apply, and the finding must be reported rather than revoked

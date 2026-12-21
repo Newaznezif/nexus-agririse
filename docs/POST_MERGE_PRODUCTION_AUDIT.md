@@ -202,3 +202,109 @@ Local tests and browser fixtures do not establish production account isolation.
 Authenticated upload, AI generation and export remain unverified. Audit and
 security modules remain planned. Verify real provider freshness and cold
 latency before claiming production reliability.
+
+## Final security and configuration verification
+
+### Decision
+
+C. Do not merge until production isolation is demonstrated. PR #9 targets main
+at 4cb0524 and PR #10 targets the PR #9 branch at b401d6d. Both were open and
+unmerged at inspection. PR #10 head was 731659827fa67fd5e80590cc614032ff5450d1ba.
+Production remained READY on the main commit, not either review branch.
+
+### Database and storage evidence
+
+The public login assets contained the project reference for the connected
+Nexusagririse project. The Supabase project inventory reported INACTIVE.
+Read-only migration listing timed out and table and catalog queries returned
+database not accessible. The project reference match establishes the public
+client target, not the runtime service-role configuration.
+
+| Resource | Repository evidence | Production classification |
+| --- | --- | --- |
+| public.datasets | Client reads, inserts and deletes by user_id. API ownership check filters id and verified user ID. No account-table RLS migration found. | Blocked by missing database access |
+| public.insights | Client reads by user_id and server inserts with caller token. No account-table RLS migration found. | Blocked by missing database access |
+| storage.objects / datasets bucket | Browser uploads under user ID and constructs a public URL. A path prefix alone does not enforce ownership. | Bucket visibility and object policies not verified |
+| auth.users | Supabase Auth verifies bearer tokens through getUser. No direct user-table access required by the application. | Partially verified |
+| data.modis_composite_catalog, data.modis_area_observations, data.modis_area_baselines | MODIS migration enables and forces RLS, revokes anon/authenticated access and grants service_role select/insert/update. | Migration application and effective grants not verified |
+| data.sync_runs and other institutional data tables | Source migrations define private data schema access and server-side sync operations. | Effective production policies and grants not verified |
+
+SELECT, INSERT, UPDATE and DELETE protection for account tables and storage
+cannot be established from source filters. Direct browser access makes RLS
+and storage policies essential. The service-role client reads a non-public
+environment variable in server data paths and must remain server-side.
+No dedicated test accounts or authorized test objects were available.
+All cross-user read, modify and delete tests, object-path tests and signed
+URL expiry tests are blocked. No records were created or modified.
+
+### Operator verification checklist
+
+An authorized database operator must confirm the project is active and
+connected to the production application. Inspect migration history and
+compare it with the repository, including
+20261217000200_modis_vegetation_persistence.sql. Run read-only catalog queries:
+
+```sql
+select version from supabase_migrations.schema_migrations order by version;
+select n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where c.relkind = 'r' and n.nspname in ('public','data','storage')
+order by 1,2;
+select schemaname, tablename, policyname, roles, cmd, qual, with_check
+from pg_policies where schemaname in ('public','data','storage')
+order by 1,2,3;
+select n.nspname, c.relname, r.rolname, p.privilege,
+       has_table_privilege(r.oid,c.oid,p.privilege) as allowed
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+cross join pg_roles r
+cross join (values ('SELECT'),('INSERT'),('UPDATE'),('DELETE')) p(privilege)
+where c.relkind='r' and n.nspname in ('public','data','storage')
+and r.rolname in ('anon','authenticated','service_role')
+order by 1,2,3,4;
+select id, public from storage.buckets order by id;
+select schemaname, tablename, indexname from pg_indexes
+where schemaname='data' and tablename in
+('modis_composite_catalog','modis_area_observations','modis_area_baselines');
+```
+
+Inspect policy expressions for both USING and WITH CHECK, including
+storage.objects bucket and owner/path checks. Verify effective grants and
+that no permissive policy grants cross-account access. With separately
+authorized test accounts and disposable objects, test both directions for
+read/update/delete, spoofed identifiers, anonymous and expired tokens,
+and signed URL expiration. Clean up only authorized test objects. A 401
+alone does not prove isolation.
+
+### Vegetation and climate
+
+Production returned HTTP 200 with state unavailable and reason that the
+server-side persistence connection is not configured. The route checks
+NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before querying.
+This establishes a missing runtime prerequisite, not which variable is
+missing. Check presence without displaying values. An authorized operator
+must verify the migration above, data schema exposure, service-role grants,
+the boundary revision, indexes and actual MODIS observations. Configure
+only through an independently approved production change. SYNC_SECRET
+is required for authorized sync, which was not triggered here.
+
+A read-only Addis Ababa request with a distinct query returned 200, CDN MISS,
+in 29,198 ms. The repeat returned 200, HIT, in 292 ms. Both reported
+observedAt 2026-11-30, retrievedAt 2026-12-20T14:32:04.205Z and stale true.
+An earlier request timed out after the client limit of 40 seconds.
+A CDN miss does not prove every upstream cache was cold. Four archive
+ranges run concurrently with per-request timeouts and retries. No provider
+traces were available to attribute the full delay to a specific stage.
+
+### Analysis protection and validation
+
+PR #10 removed database error details from analysis logs and marked successful
+responses private, no-store. The follow-up also applies that header to all
+analysis errors while preserving JSON fields and status codes. Other logging
+paths require separate review. Production anonymous analysis and report
+requests returned 401. These results do not verify authenticated authorization.
+
+TypeScript, ESLint and production build passed locally. ESLint reported
+19 warnings and no errors. All 41 Node tests passed, including local response
+header and mock token isolation tests. Production policy, migration, storage
+and cross-user tests remain blocked. No production settings, data or schemas
+were changed.
