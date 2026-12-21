@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "security/production-remediation": false
+      "security/production-remediation": false,
+      "security/pr11-follow-up": false
     }
   }
 }

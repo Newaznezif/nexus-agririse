@@ -18,7 +18,7 @@ function json(data: Record<string, unknown>, status = 200): NextResponse {
 }
 
 function unavailable(state: 'unavailable' | 'invalid', reason: string, checkedAt: string): NextResponse {
-  return json({ state, reason, fallback: 'Live MODIS analysis remains available.', checkedAt });
+  return json({ state, code: state === 'invalid' ? 'vegetation_invalid' : 'vegetation_unavailable', reason, fallback: 'Live MODIS analysis remains available.', checkedAt });
 }
 
 /** GET /api/data/vegetation/persisted?region=Addis%20Ababa */

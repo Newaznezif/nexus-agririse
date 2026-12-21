@@ -2,6 +2,7 @@ import { privateJson } from '@/lib/privateJson';
 import { generateAgribusinessInsight } from '@/services/ai';
 import { saveInsight, verifyDatasetOwnership } from '@/services/database';
 import { verifyCaller } from '@/lib/serverSupabase';
+import { consumeAnalysisQuota, MAX_ANALYSIS_BODY_BYTES, readBoundedText, validAnalysisDataset } from '@/lib/aiRequestProtection';
 
 const MAX_DATASET_ID_LENGTH = 64;
 
@@ -13,9 +14,13 @@ export async function POST(req: Request) {
   }
   const userId = caller.userId;
 
+  const input = await readBoundedText(req, MAX_ANALYSIS_BODY_BYTES);
+  if (!input.ok) {
+    return privateJson({ error: 'Invalid or oversized request body', code: input.status === 413 ? 'payload_too_large' : 'invalid_payload' }, { status: input.status });
+  }
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(input.text);
   } catch {
     return privateJson(
       { error: 'Invalid request payload', code: 'invalid_payload' },
@@ -25,9 +30,9 @@ export async function POST(req: Request) {
 
   const { dataset, datasetId } = (body ?? {}) as { dataset?: unknown; datasetId?: unknown };
 
-  if (!Array.isArray(dataset) || dataset.length === 0) {
+  if (!validAnalysisDataset(dataset)) {
     return privateJson(
-      { error: 'Dataset is required' },
+      { error: 'Dataset is missing, invalid or exceeds the analysis limits', code: 'invalid_dataset' },
       { status: 400 }
     );
   }
@@ -58,6 +63,14 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
+  }
+
+  const quota = await consumeAnalysisQuota(caller.dataClient);
+  if (quota !== 200) {
+    return privateJson(
+      { error: quota === 429 ? 'Analysis request limit reached' : 'Analysis quota service unavailable', code: quota === 429 ? 'rate_limited' : 'quota_unavailable' },
+      { status: quota, headers: quota === 429 ? { 'retry-after': '3600' } : undefined },
+    );
   }
 
   try {

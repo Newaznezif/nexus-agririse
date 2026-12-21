@@ -19,10 +19,14 @@ export function evaluatePersistedVegetation(
   const validDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
     && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
   if ((observationResult.data && !observation) || (baselineResult.data && !baseline)
-    || (catalogResult.data && !validDate)) {
+    || (catalogResult.data && !validDate)
+    || (observation && !getVegetationFreshness(observation.observedOn, now))
+    || (baseline && !getVegetationFreshness(baseline.targetDate, now))
+    || (validDate && !getVegetationFreshness(date, now))) {
     return { ok: false as const, state: 'invalid' as const, reason: 'A stored row failed validation and was withheld from display; live analysis is being used.' };
   }
-  const freshness = observation ? getVegetationFreshness(observation.observedOn, now) : null;
-  const state = !observation ? 'no_data' : freshness?.stale ? 'stale' : 'available';
+  const usable = observation?.status === 'available';
+  const freshness = usable ? getVegetationFreshness(observation.observedOn, now) : null;
+  const state = !observation ? 'no_data' : !usable ? 'unavailable' : freshness?.stale ? 'stale' : 'available';
   return { ok: true as const, state, observation, baseline, freshness, latestAvailableCompositeDate: validDate ? date : null };
 }

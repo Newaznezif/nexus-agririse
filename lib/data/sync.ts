@@ -1,4 +1,5 @@
 import { getSyncClient } from '@/lib/supabaseAdmin';
+import { publicSyncError, publicSyncErrorCode } from './publicDiagnostics';
 
 import { DEFAULT_ETHIOPIAN_LOCATION, ETHIOPIAN_MARKET_LOCATIONS } from './ethiopianMarkets';
 import { findLatestLayerDate, GIBS_LAYERS, sampleLayerAtCoordinate } from './gibs';
@@ -101,6 +102,7 @@ export interface SyncFreshness {
   rowsWritten: number;
   observedAt: string | null;
   errorMessage: string | null;
+  errorCode: 'sync_failed' | null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -1081,6 +1083,7 @@ export async function getSyncFreshness(): Promise<SyncFreshness[]> {
     finishedAt: row.finished_at ? new Date(String(row.finished_at)).toISOString() : null,
     rowsWritten: Number(row.rows_written ?? 0),
     observedAt: row.observed_at ? new Date(String(row.observed_at)).toISOString() : null,
-    errorMessage: row.error_message ? String(row.error_message) : null,
+    errorMessage: publicSyncError(row.error_message),
+    errorCode: publicSyncErrorCode(row.error_message),
   }));
 }

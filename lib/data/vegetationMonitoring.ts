@@ -59,6 +59,7 @@ export interface VegetationSyncOperations {
   lastSuccessfulAt: string | null;
   lastFailedAt: string | null;
   lastError: string | null;
+  lastErrorCode: 'vegetation_sync_failed' | null;
   observationsRetrieved: number | null;
   validObservationCount: number | null;
   validAreaCoveragePercent: number | null;
@@ -232,7 +233,9 @@ export function parsePersistedAreaBaseline(value: unknown): PersistedAreaBaselin
 }
 
 export function getVegetationFreshness(observedOn: string, now = Date.now()) {
-  const daysSinceObservation = Math.max(0, Math.floor((now - Date.parse(`${observedOn}T00:00:00Z`)) / 86_400_000));
+  const observationTime = Date.parse(`${observedOn}T00:00:00Z`);
+  if (!isoDate(observedOn) || !Number.isFinite(now) || observationTime > now) return null;
+  const daysSinceObservation = Math.floor((now - observationTime) / 86_400_000);
   return {
     daysSinceObservation,
     staleAfterDays: STALE_AFTER_DAYS,
@@ -290,7 +293,9 @@ export function summarizeVegetationSyncRuns(value: unknown): VegetationSyncOpera
     } : null,
     lastSuccessfulAt: isoTimestamp(latestSuccessful?.row.finished_at),
     lastFailedAt: isoTimestamp(latestFailed?.row.finished_at),
-    lastError: text(latestFailed?.task.errorMessage) ?? text(latestFailed?.row.error_message),
+    // Detailed errors stay in the restricted sync log.
+    lastError: latestFailed ? 'The latest vegetation sync did not complete successfully.' : null,
+    lastErrorCode: latestFailed ? 'vegetation_sync_failed' : null,
     observationsRetrieved: integer(latestMetrics?.observationsRetrieved),
     validObservationCount: integer(latestMetrics?.validObservationCount),
     validAreaCoveragePercent: finite(latestMetrics?.validAreaCoveragePercent),
