@@ -414,3 +414,9 @@ Reference documentation includes
 [PostgreSQL row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html),
 [view security](https://www.postgresql.org/docs/17/sql-createview.html)
 and [Supabase backups](https://supabase.com/docs/guides/platform/backups).
+
+## Proposed remediation — local verification only
+
+The production findings above remain open. No production state was changed. The proposed migrations switch the legacy view to invoker rights and restrict its grants, constrain insight references to matching dataset owners, prevent reassignment, and remove excessive untrusted table privileges. These changes have been tested on a synthetic PostgreSQL fixture, not applied to production. See [the remediation plan](PRODUCTION_SECURITY_REMEDIATION_PLAN.md) for prerequisites, limitations and recovery steps.
+
+The existing MODIS persistence migration remains unapplied in production. The endpoint's unavailable response establishes that the server connection configuration check failed; it does not identify which required variable is absent. The database inspection separately established that the data schema was absent. No credentials were inspected or changed. An isolated full-schema rehearsal, verified backups, authorized configuration and an end-to-end ingestion test remain necessary.

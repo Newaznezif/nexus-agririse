@@ -345,13 +345,13 @@ select
   n.nspname                                               as view_schema,
   c.relname                                               as view_name,
   c.relkind::text                                         as relkind,
-  pg_get_userbyl(c.relowner)                              as view_owner,
+  pg_get_userbyid(c.relowner)                              as view_owner,
   coalesce(array_to_string(c.reloptions, ','),
            '(NULL: a plain view, runs as its OWNER)')     as reloptions,
   coalesce((select string_agg(
               case when a.grantee = 0 then 'PUBLIC'
                    else coalesce(r.rolname, 'role-oid-' || a.grantee::text) end
-              || '=' || a.privtype::text
+              || '=' || a.privilege_type::text
               || case when a.is_grantable then '*' else '' end
               || '/' || coalesce(g.rolname, 'role-oid-' || a.grantor::text), ', ')
             from aclexplode(c.relacl) a
@@ -365,19 +365,19 @@ select
   -- PUBLIC has to be made by a reviewer instead of by a migration.
   case when c.relacl is null then false
        else exists (select 1 from aclexplode(c.relacl) a
-                     where a.grantee = 0 and a.privtype = 'r') end          as public_has_select,
+                     where a.grantee = 0 and a.privilege_type = 'SELECT') end          as public_has_select,
   case when c.relacl is null then false
        else exists (select 1 from aclexplode(c.relacl) a
                      join pg_roles r on r.oid = a.grantee
-                    where r.rolname = 'anon' and a.privtype = 'r') end      as anon_direct_select,
+                    where r.rolname = 'anon' and a.privilege_type = 'SELECT') end      as anon_direct_select,
   case when c.relacl is null then false
        else exists (select 1 from aclexplode(c.relacl) a
                      join pg_roles r on r.oid = a.grantee
-                    where r.rolname = 'authenticated' and a.privtype = 'r') end as auth_direct_select,
+                    where r.rolname = 'authenticated' and a.privilege_type = 'SELECT') end as auth_direct_select,
   case when c.relacl is null then false
        else exists (select 1 from aclexplode(c.relacl) a
                      join pg_roles r on r.oid = a.grantee
-                    where r.rolname = 'service_role' and a.privtype = 'r') end  as svc_direct_select,
+                    where r.rolname = 'service_role' and a.privilege_type = 'SELECT') end  as svc_direct_select,
   -- What each role can actually do, inheritance included. `anon_direct_select` false with
   -- `anon_effective_select` true can only mean the privilege arrives through PUBLIC or a granted
   -- role — the case the lockdown refuses to guess about. The `case` wrappers exist so a missing

@@ -3,10 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getSyncClient, isSyncConfigured } from '@/lib/supabaseAdmin';
 import { getEthiopiaAdm1Boundaries } from '@/lib/data/vegetationBoundaries';
 import { ETHIOPIA_ADM1_BOUNDARIES, ETHIOPIA_ADM1_NAMES } from '@/lib/data/vegetationAreas';
+import { evaluatePersistedVegetation } from '@/lib/data/persistedVegetation';
 import {
-  getVegetationFreshness,
-  parsePersistedAreaBaseline,
-  parsePersistedAreaObservation,
   summarizeVegetationSyncRuns,
 } from '@/lib/data/vegetationMonitoring';
 
@@ -67,21 +65,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         .order('started_at', { ascending: false }).limit(100),
     ]);
 
-    if (observationResult.error || baselineResult.error || catalogResult.error) {
-      return unavailable('unavailable', 'Vegetation tables are not readable through the configured database API; live analysis is being used.', checkedAt);
-    }
-
-    const observation = observationResult.data ? parsePersistedAreaObservation(observationResult.data) : null;
-    const baseline = baselineResult.data ? parsePersistedAreaBaseline(baselineResult.data) : null;
-    if ((observationResult.data && !observation) || (baselineResult.data && !baseline)) {
-      return unavailable('invalid', 'A stored row failed validation and was withheld from display; live analysis is being used.', checkedAt);
-    }
-
-    const freshness = observation ? getVegetationFreshness(observation.observedOn) : null;
-    const status = !observation ? 'no_data' : freshness?.stale ? 'stale' : 'available';
-    const latestAvailableCompositeDate = typeof catalogResult.data?.observed_on === 'string'
-      ? catalogResult.data.observed_on
-      : null;
+    const evaluated = evaluatePersistedVegetation(observationResult, baselineResult, catalogResult, Date.parse(checkedAt));
+    if (!evaluated.ok) return unavailable(evaluated.state, evaluated.reason, checkedAt);
+    const { observation, baseline, freshness, state: status, latestAvailableCompositeDate } = evaluated;
 
     return json({
       state: status,
