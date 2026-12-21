@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { errorResponse } from '@/lib/data/api';
 import { runSync, GATED_SYNC_TASKS, SYNC_TASK_KEYS, type SyncTaskKey } from '@/lib/data/sync';
 import { getSyncClient, isSyncConfigured } from '@/lib/supabaseAdmin';
+import { isSyncAuthorized } from '@/lib/syncAuthorization';
 
 export const maxDuration = 300;
 
@@ -93,26 +94,8 @@ async function readSyncBody(request: Request): Promise<SyncBodyResult> {
   }
 }
 
-function matchesSecret(candidate: string, expected: string): boolean {
-  if (candidate.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i += 1) {
-    diff |= candidate.charCodeAt(i) ^ expected.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 export async function POST(request: Request): Promise<NextResponse> {
-  const expected = process.env.SYNC_SECRET;
-  if (!expected || expected.length < 16) {
-    // Refusing to run because the operator has not set a secret is safer than defaulting to
-    // "no secret means allow".
-    return unauthorized('SYNC_SECRET is not configured on this server, so the sync endpoint is disabled.');
-  }
-
-  const header = request.headers.get('authorization') ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (!token || !matchesSecret(token, expected)) {
+  if (!isSyncAuthorized(request, process.env.SYNC_SECRET)) {
     // Same shape and same status as any other rejection: no hint about which half matched.
     return unauthorized('A valid bearer token is required to run the data sync.');
   }
@@ -149,7 +132,10 @@ export async function POST(request: Request): Promise<NextResponse> {
 }
 
 /** A health-style read for the scheduler's own logs: what ran, without touching anything. */
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
+  if (!isSyncAuthorized(request, process.env.SYNC_SECRET)) {
+    return unauthorized('An operator credential is required for sync diagnostics.');
+  }
   const credentialsConfigured = isSyncConfigured().ok && Boolean(process.env.SYNC_SECRET && process.env.SYNC_SECRET.length >= 16);
   let databaseStatus: 'not_configured' | 'tables_accessible' | 'tables_unavailable' = 'not_configured';
   if (isSyncConfigured().ok) {
@@ -160,7 +146,7 @@ export async function GET(): Promise<NextResponse> {
         'modis_area_observations',
         'modis_area_baselines',
         'sync_runs',
-      ].map((table) => client.schema('data').from(table).select('*', { head: true, count: 'exact' })));
+      ].map((table) => client.schema('data').from(table).select('*', { head: true }).limit(1)));
       databaseStatus = tables.every((table) => !table.error) ? 'tables_accessible' : 'tables_unavailable';
     } catch {
       databaseStatus = 'tables_unavailable';

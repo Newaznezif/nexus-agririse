@@ -720,16 +720,8 @@ async function main() {
   section('sync endpoint guards');
   {
     const { res, body, url } = await fetchJson('/api/data/sync', {});
-    assert('sync GET: HTTP 200', res.status === 200, { status: res.status, body });
-    assert('sync GET: names the write method', body?.data?.method === 'POST', body?.data);
-    assert('sync GET: lists the five live tasks plus the gated one', Array.isArray(body?.data?.tasks) && body.data.tasks.join(',') === 'locations,market-prices,climate,exchange,satellite,geo-vectors', body?.data?.tasks);
-    assert('sync GET: names the table a gated task is waiting on', Array.isArray(body?.data?.gated) && body.data.gated.every((g) => typeof g.task === 'string' && /^data\.[a-z_]+$/.test(g.requiresTable)), body?.data?.gated);
-    assert('sync GET: every gated task is also a listed task', (body?.data?.gated ?? []).every((g) => body?.data?.tasks?.includes(g.task)), { gated: body?.data?.gated, tasks: body?.data?.tasks });
-    assert('sync GET: says whether it is configured', typeof body?.data?.configured === 'boolean', body?.data?.configured);
-    // An allowlist, not a keyword scan: the honest field is named `lease_key`, and what must
-    // never appear is a value that could be used.
-    assert('sync GET: exposes only these fields', Object.keys(body?.data ?? {}).sort().join(',') === 'configured,gated,lease_key,method,tasks', Object.keys(body?.data ?? {}));
-    assert('sync GET: no bearer material in any value', !/(bearer\s+\S{8,})|[A-Za-z0-9+/=_-]{28,}/.test(JSON.stringify(Object.values(body?.data ?? {}).flat())), undefined);
+    assert('sync GET: anonymous access rejected', res.status === 401 && body?.error?.code === 'auth_required', { status: res.status });
+    assert('sync GET: no operational data returned', body?.data == null, body?.data);
     void url;
   }
   for (const [label, headers] of [['no token', {}], ['wrong token', { authorization: 'Bearer definitely-not-the-secret' }]]) {

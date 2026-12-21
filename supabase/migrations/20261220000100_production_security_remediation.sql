@@ -39,9 +39,12 @@ begin
   ) then
     raise exception 'Review organization ownership before applying individual ownership constraints';
   end if;
+  -- Hold off writes until the ownership constraints are installed.
+  lock table public.datasets, public.insights in share row exclusive mode;
   if exists (
     select 1 from public.insights i left join public.datasets d on d.id = i.dataset_id
-    where i.dataset_id is not null and (d.id is null or d.user_id is distinct from i.user_id)
+    where i.dataset_id is not null and
+      (d.id is null or i.user_id is null or d.user_id is null or d.user_id is distinct from i.user_id)
   ) then
     raise exception 'Existing insight ownership mismatches require separate review';
   end if;
@@ -63,19 +66,37 @@ grant select, insert, update, delete on public.datasets, public.insights to auth
 -- Direct revocation cannot remove privileges inherited through other roles.
 -- Abort the transaction if the intended effective boundaries were not achieved.
 do $$
-declare r text; t text;
+declare r text; t text; candidate text;
 begin
   foreach r in array array['anon','authenticated'] loop
+    -- Include roles reachable through membership, even when NOINHERIT is set.
+    for candidate in select rolname from pg_roles
+      where rolname = r or pg_has_role(r, oid, 'MEMBER')
+    loop
+    if exists (select 1 from pg_roles where rolname = candidate and (rolsuper or rolbypassrls)) then
+      raise exception 'Privileged role reachable from %', r;
+    end if;
+    if current_setting('server_version_num')::integer >= 170000 then
+      foreach t in array array['unified_market_intel','market_intelligence','exchange_rates','environmental_data','datasets','insights'] loop
+        if has_table_privilege(candidate, 'public.' || t, 'MAINTAIN') then
+          raise exception 'Unexpected MAINTAIN privilege for % on public.%', r, t;
+        end if;
+      end loop;
+    end if;
     foreach t in array array['unified_market_intel','market_intelligence','exchange_rates','environmental_data'] loop
-      if has_table_privilege(r, 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') then
+      if has_table_privilege(candidate, 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+         or has_any_column_privilege(candidate, 'public.' || t, 'SELECT,INSERT,UPDATE,REFERENCES') then
         raise exception 'Inherited privilege remains for % on public.%', r, t;
       end if;
     end loop;
     foreach t in array array['datasets','insights'] loop
-      if has_table_privilege(r, 'public.' || t, 'TRUNCATE,REFERENCES,TRIGGER')
-         or (r = 'anon' and has_table_privilege(r, 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE')) then
+      if has_table_privilege(candidate, 'public.' || t, 'TRUNCATE,REFERENCES,TRIGGER')
+         or has_any_column_privilege(candidate, 'public.' || t, 'REFERENCES')
+         or (r = 'anon' and (has_table_privilege(candidate, 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE')
+           or has_any_column_privilege(candidate, 'public.' || t, 'SELECT,INSERT,UPDATE'))) then
         raise exception 'Unexpected effective privilege for % on public.%', r, t;
       end if;
+    end loop;
     end loop;
   end loop;
 end $$;
@@ -88,6 +109,8 @@ alter table public.datasets add constraint datasets_id_user_id_security_key
 alter table public.insights add constraint insights_dataset_owner_fkey
   foreign key (dataset_id, user_id) references public.datasets (id, user_id)
   on delete cascade not valid;
+alter table public.insights add constraint insights_linked_owner_required
+  check (dataset_id is null or user_id is not null) not valid;
 
 create function public.prevent_security_owner_reassignment()
 returns trigger language plpgsql set search_path = pg_catalog as $$

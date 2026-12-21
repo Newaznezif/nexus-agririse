@@ -83,11 +83,20 @@ do $$ begin
   perform 1 from public.unified_market_intel;
   begin
     insert into public.insights values
+      ('20000000-0000-0000-0000-000000000006',null,
+       '10000000-0000-0000-0000-000000000001','invalid','Low','test');
+    raise exception 'Null linked owner accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.insights values
       ('20000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000001',
        '10000000-0000-0000-0000-000000000002','invalid','Low','test');
     raise exception 'Service role bypassed ownership constraint';
   exception when foreign_key_violation then null; end;
 end $$;
+-- Trusted imports may retain an unlinked insight without an owner.
+insert into public.insights values
+  ('20000000-0000-0000-0000-000000000007',null,null,'unlinked','Low','test');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);

@@ -7,6 +7,7 @@ import { buildInsightsPayload } from '@/lib/report/findings';
 import { parseReportQuery } from '@/lib/report/request';
 import type { ReportRequest } from '@/lib/report/types';
 import { verifyCaller } from '@/lib/serverSupabase';
+import { consumeAnalysisQuota, readBoundedText } from '@/lib/aiRequestProtection';
 
 export const maxDuration = 60;
 
@@ -54,13 +55,24 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!contentType.includes('application/x-www-form-urlencoded')) {
     return refuse({ code: 'bad_input', message: 'Send the scope as an application/x-www-form-urlencoded body, the same fields the report query uses.' }, 400);
   }
-  const body = await request.text();
-  if (body.length > MAX_BODY) {
-    return refuse({ code: 'bad_input', message: 'The scope description is too long.' }, 400);
+  const input = await readBoundedText(request, MAX_BODY);
+  if (!input.ok) {
+    return NextResponse.json(
+      { ok: false, data: null, error: { code: input.status === 413 ? 'payload_too_large' : 'bad_input', message: 'Invalid or oversized scope description.' } },
+      { status: input.status, headers: NO_STORE },
+    );
   }
   // Same validator, same refusals, same defaults as the read-only route it mirrors.
-  const parsed = parseReportQuery(body);
+  const parsed = parseReportQuery(input.text);
   if (!parsed.ok) return noStore(badRequest(parsed.message));
+
+  const quota = await consumeAnalysisQuota(caller.dataClient);
+  if (quota !== 200) {
+    return NextResponse.json(
+      { ok: false, data: null, error: { code: quota === 429 ? 'rate_limited' : 'quota_unavailable', message: 'Analysis request unavailable.' } },
+      { status: quota, headers: { ...NO_STORE, ...(quota === 429 ? { 'retry-after': '3600' } : {}) } },
+    );
+  }
 
   const built = await buildReportBundle({
     ...parsed.given,

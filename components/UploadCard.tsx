@@ -98,9 +98,9 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
         return;
       }
       // 1. Upload to Storage
-      const { url, error: uploadError } = await uploadFile(user.id, file);
+      const { path, error: uploadError } = await uploadFile(user.id, file);
       
-      if (uploadError || !url) {
+      if (uploadError || !path) {
         throw new Error(`Storage upload failed: ${uploadError?.message}`);
       }
 
@@ -109,7 +109,7 @@ export const UploadCard = ({ onPreviewReady, onUploadComplete }: UploadCardProps
         userId: user.id,
         name: file.name,
         type: 'csv',
-        fileUrl: url,
+        fileUrl: path,
         country: country.trim() || 'Unspecified'
       });
 

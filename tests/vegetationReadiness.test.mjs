@@ -52,3 +52,26 @@ test('empty, valid and stale snapshots retain their actual coverage', () => {
   assert.equal(stale.state, 'stale');
   assert.equal(stale.observation.observedOn, '2026-10-01');
 });
+
+test('future and incomplete observations cannot be reported as fresh', () => {
+  const future = evaluatePersistedVegetation(result({ ...observation, observed_on: '2099-01-01' }), empty, empty, now);
+  assert.equal(future.state, 'invalid');
+  const incomplete = evaluatePersistedVegetation(result({
+    ...observation, aggregate_status: 'incomplete-grid-coverage', mean_ndvi: null, median_ndvi: null,
+  }), empty, empty, now);
+  assert.equal(incomplete.state, 'unavailable');
+  assert.equal(incomplete.freshness, null);
+  assert.equal(incomplete.observation.status, 'incomplete-grid-coverage');
+  assert.equal(evaluatePersistedVegetation(empty, empty, result({ observed_on: '2099-01-01' }), now).state, 'invalid');
+});
+
+test('public sync summaries never expose stored error text', () => {
+  const { summarizeVegetationSyncRuns } = require('../lib/data/vegetationMonitoring.ts');
+  const secret = 'SYNTHETIC_INTERNAL_DATABASE_DETAIL';
+  const summary = summarizeVegetationSyncRuns([{
+    error_message: secret,
+    detail: { tasks: [{ task: 'modis-vegetation', status: 'failed', errorMessage: secret }] },
+  }]);
+  assert.equal(JSON.stringify(summary).includes(secret), false);
+  assert.equal(summary.lastError, 'The latest vegetation sync did not complete successfully.');
+});
